@@ -179,7 +179,7 @@ Inductive process_head_view : Type :=
 | ph_send (q : participant) (l : label) (e : expression)
 | ph_recv (p : participant)
 | ph_newq
-| ph_unitary (n : nat) (U : base_Unitary n) (lz : list expression)
+| ph_unitary (n : nat) (U : quantum_gate n) (lz : list expression)
 | ph_measure (z : expression)
 | ph_ite (e : expression)
 | ph_var (n : nat).
@@ -762,14 +762,14 @@ Proof.
       * intro Hin. apply Hfresh. now right.
 Qed.
 
-Lemma base_Unitary_dim_positive : forall dim (U : base_Unitary dim), dim > 0.
+Lemma quantum_gate_dim_positive : forall dim (U : quantum_gate dim), dim > 0.
 Proof. intros dim U; destruct U; lia. Qed.
 
 Lemma apply_unitary_non_none_of_lookups : forall
   (qm : finite_map qubit_reference (participant * fin))
   (Hqm : quantum_map_wf qm)
   (sv : state_vector (Datatypes.length (elems qubit_reference (participant * fin) qm)))
-  (Hsv : state_vector_wf sv) (dim : nat) (U : base_Unitary dim)
+  (Hsv : state_vector_wf sv) (dim : nat) (U : quantum_gate dim)
   (qs : list qubit_reference) (Hlen : Datatypes.length qs = dim)
   (Hdim : dim > 0),
   NoDup qs ->
@@ -802,7 +802,7 @@ Lemma apply_unitary_some_of_lookups : forall
   (qm : finite_map qubit_reference (participant * fin))
   (Hqm : quantum_map_wf qm)
   (sv : state_vector (Datatypes.length (elems qubit_reference (participant * fin) qm)))
-  (Hsv : state_vector_wf sv) (dim : nat) (U : base_Unitary dim)
+  (Hsv : state_vector_wf sv) (dim : nat) (U : quantum_gate dim)
   (qs : list qubit_reference) (Hlen : Datatypes.length qs = dim)
   (Hdim : dim > 0),
   NoDup qs ->
@@ -1337,7 +1337,7 @@ Proof.
     pose proof (f_equal (@Datatypes.length expression) Hmap) as Hmaplen.
     rewrite length_map in Hmaplen.
     assert (Hqslen : Datatypes.length qs = dim) by lia.
-    pose proof (base_Unitary_dim_positive dim U) as Hdim.
+    pose proof (quantum_gate_dim_positive dim U) as Hdim.
     assert (Hstatepos : 0 < Datatypes.length
       (elems qubit_reference (participant * fin) (quantum_map_of qs1))) by lia.
     assert (Hstatebound : dim <= Datatypes.length

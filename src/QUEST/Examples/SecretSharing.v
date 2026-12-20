@@ -15,8 +15,8 @@ Definition l_c := 0.
 Definition P_A : process :=
 Env .& l_Env_A.;  (*x*)
 (Source .& l_GHZ.;  (*a*)
-(U_CNOT [.Var 1::Var 0::nil.]; (*CNOT[x,a]*) 
-(U_H [.Var 1::nil.]; (*H[x]*)
+(CNOT (Var 1) (Var 0) (*CNOT[x,a]*) 
+(H (Var 1) (*H[x]*)
 (p_measure (Var 1) (*m := meas x; m:0, a:1*)
 (p_measure (Var 1) (*n := meas a; n:0, m:1*)
 (Charlie .+ l_m <.(Var 1).>; 
@@ -25,7 +25,7 @@ Env .& l_Env_A.;  (*x*)
 
 Definition P_B : process :=
 Source .& l_GHZ.; (*b*)
-(U_H [.Var 0::nil.]; (*H[b]*)
+(H (Var 0) (*H[b]*)
 (p_measure (Var 0) (*o := meas b; o:0*)
 (Charlie .+ l_o<.(Var 0).>;
 (p_end nil)))).
@@ -38,9 +38,9 @@ Source .& l_GHZ.; (*c*)
 (Alice .& l_m.; (*m*)
 (Alice .& l_n.; (*n*)
 (Bob .& l_o.; (*o*)
-(p_it (Var 0) (U_Z [.Var 3 :: nil.]; )
-(p_it (Var 2) (U_Z [.Var 3 :: nil.]; )
-(p_it (Var 1) (U_X [.Var 3 :: nil.]; )
+(p_it (Var 0) (Z (Var 3) )
+(p_it (Var 2) (Z (Var 3) )
+(p_it (Var 1) (X (Var 3) )
 (Env .+ l_c <.(Var 3).>; 
 (p_end nil)))))))).
 
@@ -48,9 +48,9 @@ Definition P_S : process :=
 p_newq (*a*)
 (p_newq (*b*)
 (p_newq (*c*)
-(U_H [.Var 2 :: nil.]; (*H[a]*)
-(U_CNOT [.Var 2 :: Var 1 :: nil.]; (*CNOT[a,b]*)
-(U_CNOT [.Var 1 :: Var 0 :: nil.]; (*CNOT[b,c]*)
+(H (Var 2) (*H[a]*)
+(CNOT (Var 2) (Var 1) (*CNOT[a,b]*)
+(CNOT (Var 1) (Var 0) (*CNOT[b,c]*)
 (Alice .+ l_GHZ<.(Var 2).>; 
 (Bob .+ l_GHZ<.(Var 1).>; 
 (Charlie .+ l_GHZ<.(Var 0).>; 

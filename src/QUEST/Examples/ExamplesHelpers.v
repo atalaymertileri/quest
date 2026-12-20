@@ -160,3 +160,71 @@ destruct n
 end; simpl; eauto;
 right; do 3 eexists; repeat split; eauto;
 left.
+
+Definition H q cont :=
+UH [.q :: nil.];
+cont.
+
+Definition S_ q cont :=
+US [.q :: nil.];
+cont.
+
+Definition T q cont :=
+UT [.q :: nil.];
+cont.
+
+Definition CNOT qx qy cont :=
+UCNOT[.qx::qy::nil.]; 
+cont.
+
+Definition X q cont :=
+UH [.q :: nil.];
+(US [.q  :: nil.];
+(US [.q :: nil.];
+(UH [.q :: nil.];
+cont))).
+
+Definition Z q cont :=
+(US [.q  :: nil.];
+(US [.q :: nil.];
+cont)).
+
+Definition I q cont :=
+(UH [.q  :: nil.];
+(UH [.q :: nil.];
+cont)).
+
+(*control: x; target: y*)
+Definition CZ (x y : expression) (cont: process) : process := 
+UH [.y::nil.]; 
+(UCNOT[.x::y::nil.]; 
+(UH [.y::nil.]; cont)).
+
+Definition Sdag q cont := 
+(US [.q::nil.];
+(US [.q::nil.]; 
+(US [.q::nil.]; 
+cont))). 
+
+Definition Tdag q cont := T q (S_ q (S_ q (S_ q cont))).
+
+Definition Toffoli (a b c : expression) (P : process) : process :=
+H (c)
+(CNOT (b) (c)
+(Tdag (c)
+(CNOT (a) (c)
+(T (c)
+(CNOT (b) (c)
+(Tdag (c)
+(CNOT (a) (c)
+(CNOT (a) (b)
+(Tdag (b)
+(CNOT (a) (b)
+(T (a)
+(T (b)
+(T (c)
+(H (c) P)))))))))))))).
+
+Definition CSWAP (a b c : expression) (P : process) : process :=
+CNOT (c) (b)
+(Toffoli a b c (CNOT (c) (b) P)).

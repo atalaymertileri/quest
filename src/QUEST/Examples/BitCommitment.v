@@ -23,6 +23,7 @@ Fixpoint receive_all (p : participant) (n : nat) (P : process) : process :=
   | S n' => p .& lb => receive_all p n' P
   end.
 
+
 (* Alice prepares each bit in the committed basis and sends the qubit.
    The bit and basis are revealed after Bob announces his guess. *)
 Fixpoint P_A_rec (x : bool) (xs ys : list bool) : process :=
@@ -35,8 +36,8 @@ Fixpoint P_A_rec (x : bool) (xs ys : list bool) : process :=
   | x' :: xs' =>
       p_newq
         (let send_cont := Bob .+ data <.(Var 0).>; (P_A_rec x xs' ys) in
-         let basis_cont := if x then U_H [.Var 0 :: nil.]; send_cont else send_cont in
-         if x' then U_X [.Var 0 :: nil.]; basis_cont else basis_cont)
+         let basis_cont := if x then H (Var 0) send_cont else send_cont in
+         if x' then X (Var 0) basis_cont else basis_cont)
   end.
 
 Definition P_A (x : bool) (xs : list bool) : process := P_A_rec x xs xs.
@@ -74,7 +75,7 @@ Fixpoint P_B_data (n m : nat) (g : bool) : process :=
       (Alice .& data .; (*x, y*)
        (let next := p_measure (Var 0) (P_B_data n' m g) in (*z := measure x;   z x y*)
         IF ((Var 1) .=. (Val (Primitives.Bool true))) THEN
-          (U_H [.Var 0 :: nil.]; next) 
+          (H (Var 0 ) next) 
         ELSE next))
   end.
 
@@ -85,7 +86,7 @@ Fixpoint P_R (n : nat) : process :=
   | 0 => p_end nil
   | S n' =>
       p_newq (*xq*)
-        (U_H [.Var 0 :: nil.];
+        (H (Var 0 )
          (p_measure (Var 0) (*r, xq*)
            (Bob .+ lb <.(Var 0).>; (P_R n'))))
   end.
@@ -748,6 +749,15 @@ Proof.
       * apply T_U; simpl; [reflexivity| | |].
         -- constructor; [apply TE_Var; reflexivity|constructor].
         -- constructor; [intro H; inversion H|constructor].
+      * apply T_U; simpl; [reflexivity| | |].
+        -- constructor; [apply TE_Var; reflexivity|constructor].
+        -- constructor; [intro H; inversion H|constructor].
+      * apply T_U; simpl; [reflexivity| | |].
+        -- constructor; [apply TE_Var; reflexivity|constructor].
+        -- constructor; [intro H; inversion H|constructor].
+      * apply T_U; simpl; [reflexivity| | |].
+        -- constructor; [apply TE_Var; reflexivity|constructor].
+        -- constructor; [intro H; inversion H|constructor].
         -- apply T_send with (B := Qubit).
            ++ apply TE_Var. reflexivity.
            ++ change (typecheck_process
@@ -757,6 +767,15 @@ Proof.
     + apply T_U; simpl; [reflexivity| | |].
       * constructor; [apply TE_Var; reflexivity|constructor].
       * constructor; [intro H; inversion H|constructor].
+    * apply T_U; simpl; [reflexivity| | |].
+        -- constructor; [apply TE_Var; reflexivity|constructor].
+        -- constructor; [intro H; inversion H|constructor].
+    * apply T_U; simpl; [reflexivity| | |].
+        -- constructor; [apply TE_Var; reflexivity|constructor].
+        -- constructor; [intro H; inversion H|constructor].
+    * apply T_U; simpl; [reflexivity| | |].
+        -- constructor; [apply TE_Var; reflexivity|constructor].
+        -- constructor; [intro H; inversion H|constructor].
       * apply T_send with (B := Qubit).
         -- apply TE_Var. reflexivity.
         -- change (typecheck_process

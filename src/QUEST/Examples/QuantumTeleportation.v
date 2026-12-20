@@ -14,28 +14,26 @@ Definition l_r2 := 0.
 Definition P_A : process :=
 Source .& l_Source_A .; 
 (Env .& l_Env_A .; 
-(U_CNOT [. Var 0::Var 1::nil .]; (*CNOT (w,x)*)
-(U_H [. Var 0::nil .]; (*H(w)*)
+(CNOT (Var 0) (Var 1) (*CNOT (w,x)*)
+(H (Var 0) (*H(w)*)
 (p_measure (Var 0) (*r1 = measure w ; r1 :0, x:2 (w is destroyed)*)
 (p_measure (Var 2) (*r2 = measure x*)
 (Bob .+ l_r1 <. (Var 1) .>;
 (Bob .+ l_r2 <. (Var 0) .>; 
 (p_end (nil))))))))).
 
-Definition U_I := U_R 0 0 0.
-
 (*e1, e2 - Alice's signal to Bob. q: qubit to apply to*)
 Definition apply_pauli e1 e2 q P : process :=
 IF e1 THEN 
     (IF e2 THEN 
-        (U_X [.q::nil.]; (U_Z [.q::nil.];P))
+        (X (q) (Z (q) P))
     ELSE
-        (U_Z [.q::nil.]; P))
+        (Z (q) P))
 ELSE
     (IF e2 THEN 
-        (U_X [.q::nil.]; P)
+        (X (q) P)
     ELSE
-        (U_I [.q::nil.]; P)).
+        (I (q) P)).
 
 
 Definition P_B : process :=
@@ -49,8 +47,8 @@ Source .& l_Source_B.;
 Definition P_S : process :=
 p_newq (*xs*)
 (p_newq (*ys*)
-(U_H [.Var 1::nil.]; (*H[xs]*)
-(U_CNOT [.Var 1::Var 0::nil.]; (*CNOT[xs,ys]*)
+(H (Var 1) (*H[xs]*)
+(CNOT (Var 1) (Var 0) (*CNOT[xs,ys]*)
 (Alice .+ l_Source_A <.(Var 1).>; 
 (Bob .+ l_Source_B<.(Var 0).>;
 (p_end nil)))))).

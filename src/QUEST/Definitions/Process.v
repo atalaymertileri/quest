@@ -55,7 +55,7 @@ Inductive process :=
 | p_send (p: participant) (l: label) (e: expression) (P: process)
 | p_recv (p: participant) (cont: slist process) (*New variable is implicit by De Bruijn*)
 | p_newq (P: process) (*New quantum variable is implicit by De Bruijn*)
-| p_unitary (n: nat) (U: base_Unitary n) (lz: list expression) (P: process)
+| p_unitary (n: nat) (U: quantum_gate n) (lz: list expression) (P: process)
 | p_measure (z: expression) (P: process) (*New classic variable is implicit by De Bruijn*)
 | p_ite (e: expression) (P1 P0: process)
 | p_var (n: nat) (lz: list expression).
@@ -72,7 +72,7 @@ SForall P llp -> P (p_recv pt llp))
 P P1 -> P P2 -> P (p_ite e P1 P2))
 (f0 : forall (pr : process), P pr -> P (p_rec pr))
 (f3 : forall (pr : process), P pr -> P (p_newq pr))
-(f4 : forall (n : nat) (U : base_Unitary n) (lz : list expression)
+(f4 : forall (n : nat) (U : quantum_gate n) (lz : list expression)
 (pr : process), P pr -> P (p_unitary n U lz pr))
 (f5 : forall (z : expression) (pr : process),
 P pr -> P (p_measure z pr)) =>

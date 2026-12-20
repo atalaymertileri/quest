@@ -1113,7 +1113,7 @@ Proof.
     pose proof (f_equal (Datatypes.length (A:=expression)) Hmap) as Hmaplen.
     rewrite length_map in Hmaplen.
     assert (Hqslen : Datatypes.length lqs = dim) by lia.
-    pose proof (base_Unitary_dim_positive dim U) as Hdim.
+    pose proof (quantum_gate_dim_positive dim U) as Hdim.
     assert (Hincl : incl lqs
         (map fst (elems qubit_reference (participant * fin)
           (quantum_map_of qstate)))).
@@ -1481,7 +1481,7 @@ Lemma apply_unitary_preserves_map : forall
     (Hqm : quantum_map_wf qm)
     (sv : state_vector (Datatypes.length
       (elems qubit_reference (participant * fin) qm)))
-    (Hsv : state_vector_wf sv) (dim : nat) (U : base_Unitary dim)
+    (Hsv : state_vector_wf sv) (dim : nat) (U : quantum_gate dim)
     (qs : list qubit_reference) (Hlen : Datatypes.length qs = dim)
     (Hdim : dim > 0)
     (qs' : quantum_state),

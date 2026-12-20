@@ -10,6 +10,9 @@ Parameter qubit_reference: Type.
 Parameter Instance qr_dec: EqDec qubit_reference.
 Parameter fresh_qubit_reference : forall (lq: list qubit_reference), {q: qubit_reference | ~In q lq}.
 
+Inductive quantum_gate : nat -> Type :=
+| UH : quantum_gate 1 | US : quantum_gate 1 | UCNOT :quantum_gate 2  | UT : quantum_gate 1 .
+
 Local Open Scope nat_scope.
 Definition state_vector n := Matrix (2^n) 1.
 
@@ -794,20 +797,46 @@ Proof.
 Qed.
 
 Opaque ueval_r.
-Program Definition base_to_ucom {state_dim U_dim: nat} (U: base_Unitary U_dim) (l: list nat) (Hl: length l = U_dim /\ NoDup l /\ Forall (fun i => i < state_dim) l): 
+Program Definition base_to_ucom {state_dim U_dim: nat} (U: quantum_gate U_dim) (l: list nat) (Hl: length l = U_dim /\ NoDup l /\ Forall (fun i => i < state_dim) l): 
 {c : base_ucom state_dim | WF_Unitary (uc_eval c)}:= 
 match U with
-| U_R x y z => 
+| UH => 
   match l with
-  | q::nil => uapp1 (U_R x y z) q
+  | q::nil => H q
   | _ => _
   end
-| U_CNOT => 
+| US => 
   match l with
-  | q1::q2::nil => uapp2 U_CNOT q1 q2
+  | q::nil => P q
+  | _ => _
+  end
+| UT => 
+  match l with
+  | q::nil => T q
+  | _ => _
+  end
+| UCNOT => 
+  match l with
+  | q1::q2::nil => CNOT q1 q2
   | _ => _
   end
 end.
+Next Obligation.
+eapply ueval_r_unitary.
+inversion H1; eauto.
+Qed.
+Next Obligation.
+destruct l; simpl in *; try congruence.
+destruct l; simpl in *; try congruence.
+Qed.
+Next Obligation.
+eapply ueval_r_unitary.
+inversion H1; eauto.
+Qed.
+Next Obligation.
+destruct l; simpl in *; try congruence.
+destruct l; simpl in *; try congruence.
+Qed.
 Next Obligation.
 eapply ueval_r_unitary.
 inversion H1; eauto.
@@ -831,10 +860,11 @@ destruct l; simpl in *; try congruence.
 Qed.
 
 
+
 Program Definition apply_unitary_to_state
   {state_dim U_dim : nat} (Hstate_dim: state_dim > 0) (HU_dim: U_dim <= state_dim)
   (st : state_vector state_dim) (HstWf: state_vector_wf st) (*I think state_dim must be more than 0, else we have no state to do the operation on.*)
-  (U : base_Unitary U_dim) (*I think U_dim must be less than state_dim, since there must be enough distinct qubits to apply to.*)
+  (U : quantum_gate U_dim) (*I think U_dim must be less than state_dim, since there must be enough distinct qubits to apply to.*)
   (indexes : list nat)
   (Hindexes: length indexes = U_dim /\ NoDup indexes /\ Forall (fun i => i < state_dim) indexes /\ U_dim > 0) (*indexes must all refer to valid, distinct qubits and match dim of gate.*)
   : { v : state_vector state_dim | state_vector_wf v /\ v = (uc_eval (base_to_ucom U indexes _)! × st)} :=
@@ -849,15 +879,15 @@ destruct HstWf as [HstWF [Hzero HstNorm]].
 set (U_dim := Datatypes.length indexes).
 set (U_com := (uc_eval
 (base_to_ucom U indexes
-(eq_ind U_dim (fun U_dim0 : nat => U_dim0 <= state_dim -> base_Unitary U_dim0 -> U_dim = U_dim0 /\ NoDup indexes /\ Forall (fun i : nat => i < state_dim)
+(eq_ind U_dim (fun U_dim0 : nat => U_dim0 <= state_dim -> quantum_gate U_dim0 -> U_dim = U_dim0 /\ NoDup indexes /\ Forall (fun i : nat => i < state_dim)
 indexes)
-(fun (_ : U_dim <= state_dim) (_ : base_Unitary U_dim) => conj eq_refl (conj HnoDup HUdim_lt_state)) U_dim eq_refl HU_dim U))!)).
+(fun (_ : U_dim <= state_dim) (_ : quantum_gate U_dim) => conj eq_refl (conj HnoDup HUdim_lt_state)) U_dim eq_refl HU_dim U))!)).
 assert(HUnitary: WF_Unitary (U_com)). {
   destruct (
 (base_to_ucom U indexes
-(eq_ind U_dim (fun U_dim0 : nat => U_dim0 <= state_dim -> base_Unitary U_dim0 -> U_dim = U_dim0 /\ NoDup indexes /\ Forall (fun i : nat => i < state_dim)
+(eq_ind U_dim (fun U_dim0 : nat => U_dim0 <= state_dim -> quantum_gate U_dim0 -> U_dim = U_dim0 /\ NoDup indexes /\ Forall (fun i : nat => i < state_dim)
 indexes)
-(fun (_ : U_dim <= state_dim) (_ : base_Unitary U_dim) => conj eq_refl (conj HnoDup HUdim_lt_state)) U_dim eq_refl HU_dim U))).
+(fun (_ : U_dim <= state_dim) (_ : quantum_gate U_dim) => conj eq_refl (conj HnoDup HUdim_lt_state)) U_dim eq_refl HU_dim U))).
   simpl in *.
   subst U_com; eauto.
 }
@@ -1071,7 +1101,7 @@ Definition apply_unitary
   (qm : finite_map qubit_reference (participant * nat))
   (HqmWF : quantum_map_wf qm)
   (sv : state_vector (length (elems qubit_reference (participant * nat) qm)))
-  (HsvWf : state_vector_wf sv) {dim : nat} (U : base_Unitary dim)
+  (HsvWf : state_vector_wf sv) {dim : nat} (U : quantum_gate dim)
   (lq : list qubit_reference) (Hlq : length lq = dim) (Hdim' : dim > 0): option quantum_state :=
   let state_dim := length (elems qubit_reference (participant * nat) qm) in
   match lt_dec 0 state_dim with

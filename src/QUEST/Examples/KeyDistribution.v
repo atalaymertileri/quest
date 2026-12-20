@@ -27,38 +27,13 @@ Parameter qow : list bool -> process -> process.
 Parameter qow_typecheck : forall k cont T context,
   typecheck_process (insert_into_variable_context context Qubit) cont T ->
   typecheck_process context (qow k cont) T.
-
-Definition U_T : base_Unitary 1 := U_R 0 0 (PI / 4).
-Definition U_TDAG : base_Unitary 1 := U_R 0 0 (-(PI / 4)).
-
-Definition do_Toffoli (a b c : expression) (P : process) : process :=
-U_H [.c :: nil.];
-(U_CNOT [.b :: c :: nil.];
-(U_TDAG [.c :: nil.];
-(U_CNOT [.a :: c :: nil.];
-(U_T [.c :: nil.];
-(U_CNOT [.b :: c :: nil.];
-(U_TDAG [.c :: nil.];
-(U_CNOT [.a :: c :: nil.];
-(U_CNOT [.a :: b :: nil.];
-(U_TDAG [.b :: nil.];
-(U_CNOT [.a :: b :: nil.];
-(U_T [.a :: nil.];
-(U_T [.b :: nil.];
-(U_T [.c :: nil.];
-(U_H [.c :: nil.]; P)))))))))))))).
-
-Definition do_CSWAP (a b c : expression) (P : process) : process :=
-U_CNOT [.c :: b :: nil.];
-(do_Toffoli a b c (U_CNOT [.c :: b :: nil.]; P)).
-
    
 Definition QS (q q' : expression) (P : process) : process :=
 p_newq
-(U_H [.Var 0 :: nil.];
-(do_CSWAP (Var 0) (incr_free_expression 0 1 q)
+(H (Var 0)
+(CSWAP (Var 0) (incr_free_expression 0 1 q)
   (incr_free_expression 0 1 q')
-(U_H [.Var 0 :: nil.];
+(H (Var 0)
 (p_measure (Var 0) P)))).
 
 (* Indices include consumed variables: receiving, allocation, and measurement
@@ -1087,7 +1062,7 @@ Lemma P_V_final_measurement_typecheck :
           ELSE (Env .+ 1 <. UNIT .>; (p_end (Var 13 :: Var 11 :: Var 6 :: Var 5 :: nil))))))
     L_V_final_env_send.
 Proof.
-  unfold QS, do_CSWAP, do_Toffoli.
+  unfold QS, CSWAP, Toffoli.
   repeat (intros; match goal with
   | [|- typecheck_process _
        (p_send Env 0 UNIT (p_end (Var 13 :: Var 11 :: Var 6 :: Var 5 :: nil))) _] =>
@@ -1176,7 +1151,7 @@ Lemma P_V_initial_measurements_typecheck :
       (QS (Var 3) (Var 2) P_V_buyer_choice))
     L_V_buyer_choice.
 Proof.
-  unfold QS, do_CSWAP, do_Toffoli.
+  unfold QS, CSWAP, Toffoli.
   repeat (intros; match goal with
   | [|- typecheck_process _ P_V_buyer_choice _] =>
       cbv [insert_into_variable_context remove_from_variable_context empty_context];
@@ -1437,7 +1412,7 @@ Lemma P_B_final_measurement_typecheck :
      empty_fmap)
     P_B_final_measurement L_B_final_status_send.
 Proof.
-  unfold P_B_final_measurement, l_abort, l_ok, QS, do_CSWAP, do_Toffoli.
+  unfold P_B_final_measurement, l_abort, l_ok, QS, CSWAP, Toffoli.
   repeat (intros; match goal with
   | [|- typecheck_process _
        (p_send Verif 0 UNIT
@@ -1508,7 +1483,7 @@ Lemma P_B_initial_measurements_typecheck :
       (QS (Var 3) (Var 2) P_B_after_initial_measurements))
     L_B_after_initial_measurements.
 Proof.
-  unfold QS, do_CSWAP, do_Toffoli.
+  unfold QS, CSWAP, Toffoli.
   repeat (intros; match goal with
   | [|- typecheck_process _ P_B_after_initial_measurements _] =>
       cbv [insert_into_variable_context remove_from_variable_context empty_context];

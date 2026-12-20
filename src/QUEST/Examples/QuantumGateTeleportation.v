@@ -15,52 +15,42 @@ Definition l_xb := 0.
 Definition l_A_out := 0.
 Definition l_B_out := 0.
 
-
-(*control: x; target: y*)
-Definition do_CZ (x y : expression) (cont: process) : process := 
-U_H [.y::nil.]; 
-(U_CNOT[.x::y::nil.]; 
-(U_H [.y::nil.]; cont)).
-
-Definition U_S := U_R 0 0 (PI/2).
-Definition U_Sdag := U_R 0 0 (-PI/2).
-
 Definition P_A : process :=
 Env .& l_A_in .; 
 (Source .& l_a_in .; 
-(do_CZ (Var 1) (Var 0) (*CZ[qA, qa]*)
-(U_H [.Var 0::nil.]; (*H[qa]*) 
-(U_X [.Var 0::nil.]; (*X[qa]*) 
+(CZ (Var 1) (Var 0) (*CZ[qA, qa]*)
+(H (Var 0) (*H[qa]*) 
+(X (Var 0) (*X[qa]*) 
 (p_measure (Var 0) (*xa = measure qa*)
 (Bob .+ l_xa<.(Var 0).>; (*send xa*)
 (Bob .& l_xb .; 
 (IF (Op Beq (Var 0::Var 1::nil)) THEN (*xa == xb*)
-  (U_Sdag [.Var 3::nil.]; (Env .+ l_A_out<.(Var 3).>; (p_end (nil))))
+  (Sdag (Var 3) (Env .+ l_A_out<.(Var 3).>; (p_end (nil))))
 ELSE
-  (U_S [.Var 3::nil.]; (Env .+ l_A_out<.(Var 3).>; (p_end (nil))))
+  (S_ (Var 3) (Env .+ l_A_out<.(Var 3).>; (p_end (nil))))
 )))))))).
 
 Definition P_B : process :=
 Env .& l_B_in .;
 (Source .& l_b_in .;
-(do_CZ (Var 1) (Var 0)
-(U_Sdag [.Var 0::nil.];
-(U_H [.Var 0::nil.];
+(CZ (Var 1) (Var 0)
+(Sdag (Var 0)
+(H (Var 0)
 (p_measure (Var 0)
 (Alice .& l_xa .;
 (Alice .+ l_xb<.Var 1.>; (
 IF (Op Beq (Var 0::Var 1::nil)) THEN
-  (U_S [.Var 3::nil.]; (Env .+ l_B_out<.Var 3.>; (p_end (nil))))
+  (S_ (Var 3) (Env .+ l_B_out<.Var 3.>; (p_end (nil))))
 ELSE
-  (U_Sdag [.Var 3::nil.]; (Env .+ l_B_out<.Var 3.>; (p_end (nil))))
+  (Sdag (Var 3) (Env .+ l_B_out<.Var 3.>; (p_end (nil))))
 )))))))).
 
 Definition P_S : process :=
 p_newq
 (p_newq
-(U_H [.Var 1::nil.];
-(U_CNOT [.Var 1::Var 0::nil.];
-(U_X [.Var 0::nil.];
+(H (Var 1)
+(CNOT (Var 1) (Var 0)
+(X (Var 0)
 (Alice .+ l_a_in<.Var 1.>;
 (Bob .+ l_b_in<.Var 0.>;
 (p_end nil))))))).

@@ -174,7 +174,7 @@ typecheck_process
 P (insert_into_variable_context
   (remove_measured_expression_from_context context z) header.Bool) P0 T ->
 P context (p_measure z P0) T)
-(f1 : forall (context : typechecking_context) (n : fin) (U : SQIR.base_Unitary n) (lz : list expression) (P0 : process)
+(f1 : forall (context : typechecking_context) (n : fin) (U : quantum_gate n) (lz : list expression) (P0 : process)
 (T : ltt),
 Datatypes.length lz = n ->
 Forall (fun z : expression => typecheck_expression context z Qubit) lz ->
