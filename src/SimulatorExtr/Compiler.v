@@ -135,7 +135,7 @@ match U, le with
       Some (tabs tab_depth ++ sa ++ ".T()"++newline ++ spr)
   | _ => Some "Error p_unitary 1"
   end
-| CNOT, (a::b::nil) => 
+| UCNOT, (a::b::nil) => 
   match to_python_expr variable_map a, to_python_expr variable_map b with
   | Some (true, sa), Some (true, sb) => 
       Some (tabs tab_depth ++ sa ++ ".cnot(" ++ sb ++ ")"++newline ++ spr)
