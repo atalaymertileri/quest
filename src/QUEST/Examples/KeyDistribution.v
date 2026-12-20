@@ -3,6 +3,7 @@ From SQIR Require Import SQIR.
 Require Import Permutation Reals List String Lia.
 Require Import SST session balanced.
 Require Import Automation FMap Primitives Process Typechecking ExamplesHelpers.
+Require QOWSpec.
 
 Definition Seller := Pt "Seller".
 Definition Buyer := Pt "Buyer".
@@ -21,13 +22,6 @@ Definition l_PKey_V04 := 0.
 Definition l_PKey_V13 := 0.
 Definition l_PKey_V14 := 0.
 
-(* Abstract quantum one-way function. Its continuation binds the output at
-   index 0, just as p_newq does in the other examples. *)
-Parameter qow : list bool -> process -> process.
-Parameter qow_typecheck : forall k cont T context,
-  typecheck_process (insert_into_variable_context context Qubit) cont T ->
-  typecheck_process context (qow k cont) T.
-   
 Definition QS (q q' : expression) (P : process) : process :=
 p_newq
 (H (Var 0)
@@ -35,27 +29,6 @@ p_newq
   (incr_free_expression 0 1 q')
 (H (Var 0)
 (p_measure (Var 0) P)))).
-
-(* Indices include consumed variables: receiving, allocation, and measurement
-   each introduce a binder; sending only clears its context entry. *)
-Definition P_S (k0 k1 : list bool) : process :=
-(qow k0
-(Buyer .+ l_PKey_B01 <.Var 0.>;
-(qow k0
-(Buyer .+ l_PKey_B02 <.Var 0.>;
-(qow k1
-(Buyer .+ l_PKey_B11 <.Var 0.>;
-(qow k1
-(Buyer .+ l_PKey_B12 <.Var 0.>;
-(qow k0
-(Verif .+ l_PKey_V03 <.Var 0.>;
-(qow k0
-(Verif .+ l_PKey_V04 <.Var 0.>;
-(qow k1
-(Verif .+ l_PKey_V13 <.Var 0.>;
-(qow k1
-(Verif .+ l_PKey_V14 <.Var 0.>;
-(p_end (nil)))))))))))))))))).
 
 Definition P_B : process :=
 (Seller .& l_PKey_B01 .;
@@ -116,10 +89,6 @@ Definition P_E : process :=
   0 => (p_end (nil))
 | 1 => (p_end (nil))
 }).
-
-Definition key_distribution k0 k1 : session :=
-insert (insert (insert (insert empty_fmap Seller (P_S k0 k1))
-  Buyer P_B) Verif P_V) Env P_E.
 
 Definition key_distribution_global : global :=
 Seller --> Buyer $ l_PKey_B01(.Qubit.);
@@ -1184,31 +1153,6 @@ Qed.
 Definition after_qow_send (context : typechecking_context) : typechecking_context :=
   remove_from_variable_context (insert_into_variable_context context Qubit) 0.
 
-Lemma qow_send_typecheck :
-  forall (k : list bool) (context : typechecking_context) (p : participant)
-         (T : ltt) (cont : process),
-    typecheck_process (after_qow_send context) cont T ->
-    typecheck_process context
-      (qow k (p_send p 0 (Var 0) cont))
-      (ltt_send p (fun n => onth n (extendSlis 0 (Qubit, T)))).
-Proof.
-  intros k context p T cont Hcont.
-  eapply T_sub with
-    (T := ltt_send p
-      (fun n => if Nat.eqb n 0 then Some (Qubit, T) else None)).
-  - apply qow_typecheck.
-    eapply T_send with (B := Qubit) (T := T).
-    + apply TE_Var.
-      unfold in_variable_context, insert_into_variable_context.
-      simpl. reflexivity.
-    + exact Hcont.
-  - unfold subtypeC. pfold. apply sub_out.
-    intros [|n]; simpl.
-    + right. exists Qubit, T, T. repeat split; try reflexivity.
-      left. apply stRefl.
-    + left. reflexivity.
-Qed.
-
 Lemma after_qow_send_preserves_no_qubit_vars :
   forall context,
     (forall x, ~ in_variable_context context x Qubit) ->
@@ -1237,26 +1181,6 @@ Proof.
       * exfalso. eapply Hqubit. eassumption.
       * exfalso. eapply Hvar. eassumption.
   - apply NoDup_nil.
-Qed.
-
-Lemma P_S_typecheck :
-  forall k0 k1,
-    typecheck_process empty_context (P_S k0 k1) L_S.
-Proof.
-  intros k0 k1.
-  unfold P_S, L_S.
-  unfold l_PKey_B01, l_PKey_B02, l_PKey_B11, l_PKey_B12,
-    l_PKey_V03, l_PKey_V04, l_PKey_V13, l_PKey_V14.
-  cbn [extendSlis onth].
-  repeat eapply qow_send_typecheck.
-  eapply p_end_nil_typecheck_qubit_free.
-  - repeat apply after_qow_send_preserves_no_qubit_vars.
-    intros x Hlookup.
-    unfold in_variable_context, empty_context in Hlookup.
-    destruct x; simpl in Hlookup; discriminate.
-  - intros q Hlookup.
-    unfold in_qubit_context, empty_context in Hlookup.
-    simpl in Hlookup. discriminate.
 Qed.
 
 Lemma p_end_four_received_qubits_typecheck :
@@ -1970,112 +1894,189 @@ Proof.
         -- rewrite insert_neq in Hlookup by congruence. cbv delta [empty_fmap] in Hlookup. discriminate.
 Qed.
 
-Lemma key_distribution_typechecks :
-  forall (k0 k1 : list bool),
-  typecheck_session (H:=coind_full_merge) empty_fmap
-    (key_distribution k0 k1)
-    (insert (insert (insert (insert empty_fmap Seller L_S) Buyer L_B) Verif L_V) Env L_E)
-    key_distribution_global_coind.
-Proof.
-  intros k0 k1. unfold typecheck_session.
-  exists (empty_fmap :: empty_fmap :: empty_fmap :: empty_fmap :: nil).
-  (* Session obligations: regularity, balance, participant associations,
-     partitioning, context shape, and each participant's process typing. *)
-  split.
-  - apply key_distribution_global_coind_regular.
-  - split.
-    + apply key_distribution_global_coind_balanced.
-    + split.
-      * split.
-        -- assert (Hrange_send4 : forall p q f,
-             (p = Seller \/ p = Buyer \/ p = Verif \/ p = Env) ->
-             (q = Seller \/ q = Buyer \/ q = Verif \/ q = Env) ->
-             (forall n s g, f n = Some (s,g) -> forall pt, isgPartsC pt g ->
-               pt = Seller \/ pt = Buyer \/ pt = Verif \/ pt = Env) ->
-             forall pt, isgPartsC pt (gtt_send p q f) ->
+(** The Seller process, full session definition, and their typing lemmas
+    are parameterized over any implementation [Q : QOWSpec.QOW] of the quantum
+    one-way function specification. *)
+Module MakeKeyDistribution (Q : QOWSpec.QOW).
+
+  (* Indices include consumed variables: receiving, allocation, and measurement
+     each introduce a binder; sending only clears its context entry. *)
+  Definition P_S (k0 k1 : list bool) : process :=
+  (Q.qow k0
+  (Buyer .+ l_PKey_B01 <.Var 0.>;
+  (Q.qow k0
+  (Buyer .+ l_PKey_B02 <.Var 0.>;
+  (Q.qow k1
+  (Buyer .+ l_PKey_B11 <.Var 0.>;
+  (Q.qow k1
+  (Buyer .+ l_PKey_B12 <.Var 0.>;
+  (Q.qow k0
+  (Verif .+ l_PKey_V03 <.Var 0.>;
+  (Q.qow k0
+  (Verif .+ l_PKey_V04 <.Var 0.>;
+  (Q.qow k1
+  (Verif .+ l_PKey_V13 <.Var 0.>;
+  (Q.qow k1
+  (Verif .+ l_PKey_V14 <.Var 0.>;
+  (p_end (nil)))))))))))))))))).
+
+  Definition key_distribution k0 k1 : session :=
+  insert (insert (insert (insert empty_fmap Seller (P_S k0 k1))
+    Buyer P_B) Verif P_V) Env P_E.
+
+  Lemma qow_send_typecheck :
+    forall (k : list bool) (context : typechecking_context) (p : participant)
+           (T : ltt) (cont : process),
+      typecheck_process (after_qow_send context) cont T ->
+      typecheck_process context
+        (Q.qow k (p_send p 0 (Var 0) cont))
+        (ltt_send p (fun n => onth n (extendSlis 0 (Qubit, T)))).
+  Proof.
+    intros k context p T cont Hcont.
+    eapply T_sub with
+      (T := ltt_send p
+        (fun n => if Nat.eqb n 0 then Some (Qubit, T) else None)).
+    - apply Q.qow_typecheck.
+      eapply T_send with (B := Qubit) (T := T).
+      + apply TE_Var.
+        unfold in_variable_context, insert_into_variable_context.
+        simpl. reflexivity.
+      + exact Hcont.
+    - unfold subtypeC. pfold. apply sub_out.
+      intros [|n]; simpl.
+      + right. exists Qubit, T, T. repeat split; try reflexivity.
+        left. apply stRefl.
+      + left. reflexivity.
+  Qed.
+
+  Lemma P_S_typecheck :
+    forall k0 k1,
+      typecheck_process empty_context (P_S k0 k1) L_S.
+  Proof.
+    intros k0 k1.
+    unfold P_S, L_S.
+    unfold l_PKey_B01, l_PKey_B02, l_PKey_B11, l_PKey_B12,
+      l_PKey_V03, l_PKey_V04, l_PKey_V13, l_PKey_V14.
+    cbn [extendSlis onth].
+    repeat eapply qow_send_typecheck.
+    eapply p_end_nil_typecheck_qubit_free.
+    - repeat apply after_qow_send_preserves_no_qubit_vars.
+      intros x Hlookup.
+      unfold in_variable_context, empty_context in Hlookup.
+      destruct x; simpl in Hlookup; discriminate.
+    - intros q Hlookup.
+      unfold in_qubit_context, empty_context in Hlookup.
+      simpl in Hlookup. discriminate.
+  Qed.
+
+  Lemma key_distribution_typechecks :
+    forall (k0 k1 : list bool),
+    typecheck_session (H:=coind_full_merge) empty_fmap
+      (key_distribution k0 k1)
+      (insert (insert (insert (insert empty_fmap Seller L_S) Buyer L_B) Verif L_V) Env L_E)
+      key_distribution_global_coind.
+  Proof.
+    intros k0 k1. unfold typecheck_session.
+    exists (empty_fmap :: empty_fmap :: empty_fmap :: empty_fmap :: nil).
+    (* Session obligations: regularity, balance, participant associations,
+       partitioning, context shape, and each participant's process typing. *)
+    split.
+    - apply key_distribution_global_coind_regular.
+    - split.
+      + apply key_distribution_global_coind_balanced.
+      + split.
+        * split.
+          -- assert (Hrange_send4 : forall p q f,
+               (p = Seller \/ p = Buyer \/ p = Verif \/ p = Env) ->
+               (q = Seller \/ q = Buyer \/ q = Verif \/ q = Env) ->
+               (forall n s g, f n = Some (s,g) -> forall pt, isgPartsC pt g ->
+                 pt = Seller \/ pt = Buyer \/ pt = Verif \/ pt = Env) ->
+               forall pt, isgPartsC pt (gtt_send p q f) ->
+                 pt = Seller \/ pt = Buyer \/ pt = Verif \/ pt = Env).
+             {
+               intros p q f Hp Hq Hchild pt Hpart.
+               inversion Hpart; subst; try tauto.
+               eapply Hchild; eauto.
+             }
+             (* Lift the suffix's participant range through a singleton send. *)
+             assert (Hrange_send0 : forall p q g,
+               (p = Seller \/ p = Buyer \/ p = Verif \/ p = Env) ->
+               (q = Seller \/ q = Buyer \/ q = Verif \/ q = Env) ->
+               (forall pt, isgPartsC pt g ->
+                 pt = Seller \/ pt = Buyer \/ pt = Verif \/ pt = Env) ->
+               forall pt, isgPartsC pt
+                 (gtt_send p q (fun n => if Nat.eqb n 0 then Some (Qubit,g) else None)) ->
+                 pt = Seller \/ pt = Buyer \/ pt = Verif \/ pt = Env).
+             {
+               intros p q g Hp Hq Hchild pt Hpart.
+               eapply Hrange_send4; [exact Hp|exact Hq| |exact Hpart].
+               intros [|n] s g' Hbranch pt' Hchildpart; simpl in Hbranch;
+                 try discriminate.
+               inversion Hbranch; subst. apply Hchild. exact Hchildpart.
+             }
+             assert (Hrange_root : forall pt,
+               isgPartsC pt key_distribution_global_coind ->
                pt = Seller \/ pt = Buyer \/ pt = Verif \/ pt = Env).
-           {
-             intros p q f Hp Hq Hchild pt Hpart.
-             inversion Hpart; subst; try tauto.
-             eapply Hchild; eauto.
-           }
-           (* Lift the suffix's participant range through a singleton send. *)
-           assert (Hrange_send0 : forall p q g,
-             (p = Seller \/ p = Buyer \/ p = Verif \/ p = Env) ->
-             (q = Seller \/ q = Buyer \/ q = Verif \/ q = Env) ->
-             (forall pt, isgPartsC pt g ->
-               pt = Seller \/ pt = Buyer \/ pt = Verif \/ pt = Env) ->
-             forall pt, isgPartsC pt
-               (gtt_send p q (fun n => if Nat.eqb n 0 then Some (Qubit,g) else None)) ->
-               pt = Seller \/ pt = Buyer \/ pt = Verif \/ pt = Env).
-           {
-             intros p q g Hp Hq Hchild pt Hpart.
-             eapply Hrange_send4; [exact Hp|exact Hq| |exact Hpart].
-             intros [|n] s g' Hbranch pt' Hchildpart; simpl in Hbranch;
-               try discriminate.
-             inversion Hbranch; subst. apply Hchild. exact Hchildpart.
-           }
-           assert (Hrange_root : forall pt,
-             isgPartsC pt key_distribution_global_coind ->
-             pt = Seller \/ pt = Buyer \/ pt = Verif \/ pt = Env).
-           {
-             unfold key_distribution_global_coind.
-             do 8 (apply Hrange_send0;
-               [first [left; reflexivity | right; left; reflexivity
-                      | right; right; left; reflexivity | right; right; right; reflexivity]
-               |first [left; reflexivity | right; left; reflexivity
-                      | right; right; left; reflexivity | right; right; right; reflexivity]
-               |]).
-             intros pt Hpart. right. exact (kd_range_buyer_choice pt Hpart).
-           }
-           intros pt Hpart.
-           destruct (Hrange_root pt Hpart) as [Hp|[Hp|[Hp|Hp]]]; subst pt.
-           ++ exists L_S. rewrite insert_neq by discriminate.
-              rewrite insert_neq by discriminate. rewrite insert_neq by discriminate.
-              rewrite insert_eq. reflexivity.
-           ++ exists L_B. rewrite insert_neq by discriminate.
-              rewrite insert_neq by discriminate. rewrite insert_eq. reflexivity.
-           ++ exists L_V. rewrite insert_neq by discriminate. rewrite insert_eq. reflexivity.
-           ++ exists L_E. rewrite insert_eq. reflexivity.
-        -- apply projection_exists_key_distribution_global_coind.
-      * split.
-        -- unfold partition, covers, pairwise_disjoint.
-           split.
-           ++ intros k v. split.
-              ** unfold empty_fmap. simpl. discriminate.
-              ** intros [m [Hin Hm]].
-                 destruct Hin as [Heq|[Heq|[Heq|[Heq|[]]]]]; subst m;
-                   unfold empty_fmap in Hm; simpl in Hm; discriminate.
-           ++ intros i j m m' Hneq Hi Hj k.
-              destruct i as [|[|[|[|i]]]]; simpl in Hi;
-              try (rewrite nth_error_nil in Hi; discriminate);
-              inversion Hi; subst;
-              destruct j as [|[|[|[|j]]]]; simpl in Hj;
-              try (rewrite nth_error_nil in Hj; discriminate);
-              inversion Hj; subst;
-              unfold empty_fmap; simpl; split; intros; reflexivity.
-        -- split.
-           ++ cbv. reflexivity.
-           ++ split.
-              ** cbv. apply Permutation_refl.
-              ** intros p T qc Hin.
-                 assert (Hqc : qc = empty_fmap).
-                 {
-                   apply in_map with (f:=snd) in Hin.
-                   cbv in Hin. destruct Hin as [Hin|[Hin|[Hin|[Hin|Hin]]]];
-                     inversion Hin; reflexivity.
-                 }
-                 subst qc. cbv in Hin. repeat split_ors; cleanup.
-                 +++ exists (P_S k0 k1). split.
-                     *** cbv delta [key_distribution]. simpl. reflexivity.
-                     *** apply P_S_typecheck.
-                 +++ exists P_B. split.
-                     *** cbv delta [key_distribution]. simpl. reflexivity.
-                     *** apply P_B_typecheck.
-                 +++ exists P_V. split.
-                     *** cbv delta [key_distribution]. simpl. reflexivity.
-                     *** apply P_V_typecheck.
-                 +++ exists P_E. split.
-                     *** cbv delta [key_distribution]. simpl. reflexivity.
-                     *** apply P_E_typecheck.
-Qed.
+             {
+               unfold key_distribution_global_coind.
+               do 8 (apply Hrange_send0;
+                 [first [left; reflexivity | right; left; reflexivity
+                        | right; right; left; reflexivity | right; right; right; reflexivity]
+                 |first [left; reflexivity | right; left; reflexivity
+                        | right; right; left; reflexivity | right; right; right; reflexivity]
+                 |]).
+               intros pt Hpart. right. exact (kd_range_buyer_choice pt Hpart).
+             }
+             intros pt Hpart.
+             destruct (Hrange_root pt Hpart) as [Hp|[Hp|[Hp|Hp]]]; subst pt.
+             ++ exists L_S. rewrite insert_neq by discriminate.
+                rewrite insert_neq by discriminate. rewrite insert_neq by discriminate.
+                rewrite insert_eq. reflexivity.
+             ++ exists L_B. rewrite insert_neq by discriminate.
+                rewrite insert_neq by discriminate. rewrite insert_eq. reflexivity.
+             ++ exists L_V. rewrite insert_neq by discriminate. rewrite insert_eq. reflexivity.
+             ++ exists L_E. rewrite insert_eq. reflexivity.
+          -- apply projection_exists_key_distribution_global_coind.
+        * split.
+          -- unfold partition, covers, pairwise_disjoint.
+             split.
+             ++ intros k v. split.
+                ** unfold empty_fmap. simpl. discriminate.
+                ** intros [m [Hin Hm]].
+                   destruct Hin as [Heq|[Heq|[Heq|[Heq|[]]]]]; subst m;
+                     unfold empty_fmap in Hm; simpl in Hm; discriminate.
+             ++ intros i j m m' Hneq Hi Hj k.
+                destruct i as [|[|[|[|i]]]]; simpl in Hi;
+                try (rewrite nth_error_nil in Hi; discriminate);
+                inversion Hi; subst;
+                destruct j as [|[|[|[|j]]]]; simpl in Hj;
+                try (rewrite nth_error_nil in Hj; discriminate);
+                inversion Hj; subst;
+                unfold empty_fmap; simpl; split; intros; reflexivity.
+          -- split.
+             ++ cbv. reflexivity.
+             ++ split.
+                ** cbv. apply Permutation_refl.
+                ** intros p T qc Hin.
+                   assert (Hqc : qc = empty_fmap).
+                   {
+                     apply in_map with (f:=snd) in Hin.
+                     cbv in Hin. destruct Hin as [Hin|[Hin|[Hin|[Hin|Hin]]]];
+                       inversion Hin; reflexivity.
+                   }
+                   subst qc. cbv in Hin. repeat split_ors; cleanup.
+                   +++ exists (P_S k0 k1). split.
+                       *** cbv delta [key_distribution]. simpl. reflexivity.
+                       *** apply P_S_typecheck.
+                   +++ exists P_B. split.
+                       *** cbv delta [key_distribution]. simpl. reflexivity.
+                       *** apply P_B_typecheck.
+                   +++ exists P_V. split.
+                       *** cbv delta [key_distribution]. simpl. reflexivity.
+                       *** apply P_V_typecheck.
+                   +++ exists P_E. split.
+                       *** cbv delta [key_distribution]. simpl. reflexivity.
+                       *** apply P_E_typecheck.
+  Qed.
+
+End MakeKeyDistribution.

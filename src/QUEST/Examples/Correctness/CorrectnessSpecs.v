@@ -38,6 +38,7 @@ From SQIR Require Import SQIR UnitaryOps.
 Require Import Reals Nat Bool List Lia.
 Require Import Automation FMap header Primitives Process.
 Require Import FunctionalCorrectnessHelpers.
+Require Export StateSpecHelpers QOWSpec.
 
 (* Require the example modules qualified (without polluting the namespace with
    overlapping local names like [P_A], [P_B], [P_E], [P_S], [H], [CNOT]). *)
@@ -50,100 +51,15 @@ Require KeyDistribution.
 
 Open Scope nat_scope.
 
-(** ** 1. Specification Helpers *)
+(** ** 1. Specification Helpers
 
-(** *** 1.1 Quantum State Accessors
-
-    Convenience projections into [Primitives.quantum_state], which bundles:
-      - a well-formed ownership map [finite_map qubit_reference (participant * nat)]
-        mapping each live qubit reference to its owning participant and unique
-        in-bounds wire index in [0 .. N - 1]; and
-      - a well-formed, unit-norm [state_vector N] of dimension [2^N x 1].
+    The pure quantum-state accessors ([qstate_map], [qstate_dim], [qstate_vec]),
+    computational-basis wire indexing/permutation helpers ([bit_at],
+    [bits_to_nat_aux], [bits_to_nat], [perm_vec]), pure-qubit appending helpers
+    ([kron_right_vec], [append_qubits_vec]), and state-correspondence relations
+    ([appends_qubit_state], [wire_perm_equiv_rel]) are defined in
+    [StateSpecHelpers] and re-exported here alongside [QOWSpec.QOW].
 *)
-
-Definition qstate_map (qs : quantum_state)
-    : finite_map qubit_reference (participant * nat) :=
-  proj1_sig (projT1 qs).
-
-Definition qstate_dim (qs : quantum_state) : nat :=
-  Datatypes.length (elems qubit_reference (participant * nat) (qstate_map qs)).
-
-Definition qstate_vec (qs : quantum_state) : state_vector (qstate_dim qs) :=
-  proj1_sig (projT2 qs).
-
-
-(** *** 1.2 Computational-Basis Wire Indexing and Wire Permutations
-
-    SQIR / QuantumLib uses big-endian qubit wire ordering: in an [N]-qubit
-    register, wire [0] is the leftmost tensor factor (most significant bit,
-    weight [2^(N - 1)]) and wire [N - 1] is the rightmost tensor factor
-    (least significant bit, weight [2^0]).
-
-    Consistent with [Primitives.remove_measured_wire_operator]:
-      - [bit_at N r i] extracts the boolean value of wire [i] in basis index [r].
-      - [bits_to_nat N f] reconstructs the basis index in [0 .. 2^N - 1] from
-        a wire assignment [f : nat -> bool].
-*)
-
-Definition bit_at (N r i : nat) : bool :=
-  Nat.testbit r (N - 1 - i).
-
-Fixpoint bits_to_nat_aux (k : nat) (f : nat -> bool) : nat :=
-  match k with
-  | 0 => 0
-  | S k' => 2 * bits_to_nat_aux k' f + (if f k' then 1 else 0)
-  end.
-
-Definition bits_to_nat (N : nat) (f : nat -> bool) : nat :=
-  bits_to_nat_aux N f.
-
-(** [perm_vec dst_of v] permutes the wires of an [N]-qubit state vector [v]
-    according to a wire map [dst_of : nat -> nat] sending each initial wire
-    index [i] to its final wire index [dst_of i].
-
-    Specifically, if [v = sum_f alpha_f |f>], then for every final basis
-    bitstring [g] (with index [r]), the amplitude of [|g>] in [perm_vec dst_of v]
-    equals the amplitude of [|fun i => g (dst_of i)>] in [v].
-
-    Because this acts linearly on the entire [2^N]-dimensional state vector,
-    it automatically preserves arbitrary entanglement between the protocol's
-    qubits and all spectator qubits.
-*)
-Definition perm_vec {N : nat} (dst_of : nat -> nat) (v : state_vector N)
-    : state_vector N :=
-  fun r c =>
-    if (r <? 2 ^ N) && (c =? 0) then
-      v (bits_to_nat N (fun i => bit_at N r (dst_of i))) 0
-    else
-      Complex.C0.
-
-
-(** *** 1.3 Appending Pure Single-Qubit States to an Arbitrary Register
-
-    When a protocol allocates fresh qubits and prepares pure 1-qubit states on
-    them without disturbing the existing [n]-qubit register, the combined
-    [(S n)]-qubit state is [v ⊗ q]. Defining this entrywise yields exact
-    definitional type [state_vector (S n)] (avoiding [2^n * 2] vs [2^(S n)]
-    dimension casts).
-*)
-
-Definition kron_right_vec {n : nat} (v : state_vector n) (q : state_vector 1)
-    : state_vector (S n) :=
-  fun r c =>
-    if (r <? 2 ^ (S n)) && (c =? 0) then
-      Complex.Cmult (v (r / 2) 0) (q (r mod 2) 0)
-    else
-      Complex.C0.
-
-Fixpoint append_qubits_vec {n : nat} (v : state_vector n)
-    (qs : list (state_vector 1)) : state_vector (n + Datatypes.length qs) :=
-  match qs as l return state_vector (n + Datatypes.length l) with
-  | nil =>
-      transport_state_vector (eq_sym (Nat.add_0_r n)) v
-  | q :: qs' =>
-      transport_state_vector (eq_sym (Nat.add_succ_r n (Datatypes.length qs')))
-        (append_qubits_vec (kron_right_vec v q) qs')
-  end.
 
 
 (** *** 1.4 Qubit Ownership Map Correspondences
@@ -331,52 +247,56 @@ Definition BitCommitment_correct_spec : Prop :=
 
 (** *** 2.5 Quantum Key Distribution (with Verification)
 
-    **Note on [KeyDistribution.qow]:**
-    In [KeyDistribution.v], the quantum one-way function [qow] is currently an
-    abstract [Parameter] without operational [step] rules. To prove functional
-    correctness, [qow] must be instantiated (or axiomatized operationally) as a
-    pure single-qubit state-preparation routine mapping each classical key
-    [k : list bool] to a normalized 1-qubit state [psi k : state_vector 1]
-    appended to the register (just as [p_newq] followed by single-qubit gates).
+    **Note on [QOWSpec.QOW]:**
+    [KeyDistribution] is parameterized over any module [Q : QOW] satisfying
+    the axiomatic [multistep] specification in [QOWSpec]. Calling
+    [KeyDistribution.MakeKeyDistribution Q] yields [KD.key_distribution k0 k1]
+    whose [qow k] calls prepare normalized pure single-qubit states
+    [Q.qow_state k].
 
     **Input compatibility:**
-      - [KeyDistribution.key_distribution k0 k1] consumes *no* input qubits, so
-        *every* well-formed [starting_qstate] of *any* dimension [N >= 0] is
-        compatible.
+      - [KD.key_distribution k0 k1] consumes *no* input qubits, so *every*
+        well-formed [starting_qstate] of *any* dimension [N >= 0] is compatible.
 
     **Functional correctness (Honest Completeness + Output State & Framing):**
-      - Because [Seller] prepares 4 identical copies of [psi k0] and 4 identical
-        copies of [psi k1], every SWAP test ([KeyDistribution.QS]) between two
-        copies of the same pure state deterministically measures [false] (pass).
-        Hence [Verif] always sends [KeyDistribution.l_ok] to [Env] and never
-        sends [KeyDistribution.l_abort].
+      - Because [Seller] prepares 4 identical copies of [Q.qow_state k0] and
+        4 identical copies of [Q.qow_state k1], every SWAP test
+        ([KeyDistribution.QS]) between two copies of the same pure state
+        deterministically measures [false] (pass). Hence [Verif] always sends
+        [KeyDistribution.l_ok] to [Env] and never sends
+        [KeyDistribution.l_abort].
       - All SWAP-test ancillas are measured, leaving:
           * all [N] original spectator qubits undisturbed at their original
             owners and wire indices [0 .. N - 1]; and
           * 8 fresh key qubits at wires [N .. N + 7] (4 owned by [Buyer] and
             4 owned by [Verif]) in the product state
-            [starting_qstate ⊗ |psi k0>^⊗4 ⊗ |psi k1>^⊗4] up to permutation of
-            the 8 key wires and global phase.
+            [starting_qstate ⊗ |Q.qow_state k0>^⊗4 ⊗ |Q.qow_state k1>^⊗4] up to
+            permutation of the 8 key wires and global phase.
 *)
-Definition KeyDistribution_correct_spec
-    (psi : list bool -> state_vector 1) : Prop :=
-  forall (starting_qstate : quantum_state) (end_state : state)
-         (k0 k1 : list bool) (actions : list action) (pi : R),
-    multistep (starting_qstate, KeyDistribution.key_distribution k0 k1)
-      actions end_state pi ->
-    finished (snd end_state) ->
-    In (Transmit KeyDistribution.Verif ExamplesHelpers.Env
-          KeyDistribution.l_ok (Primitives.Bool false)) actions /\
-    ~ In (Transmit KeyDistribution.Verif ExamplesHelpers.Env
-            KeyDistribution.l_abort (Primitives.Bool false)) actions /\
-    exists (Hdim : qstate_dim (fst end_state) = (qstate_dim starting_qstate + 8)%nat)
-           (dst_of : nat -> nat),
-      (forall r owner idx,
-         qstate_map starting_qstate r = Some (owner, idx) ->
-         qstate_map (fst end_state) r = Some (owner, idx) /\ dst_of idx = idx) /\
-      @ray_equiv (2 ^ (qstate_dim starting_qstate + 8)) 1
-        (transport_state_vector Hdim (qstate_vec (fst end_state)))
-        (perm_vec dst_of
-          (append_qubits_vec (qstate_vec starting_qstate)
-            (psi k0 :: psi k0 :: psi k0 :: psi k0 ::
-             psi k1 :: psi k1 :: psi k1 :: psi k1 :: nil))).
+Module KeyDistributionSpec (Q : QOW).
+
+  Module KD := KeyDistribution.MakeKeyDistribution Q.
+
+  Definition KeyDistribution_correct_spec : Prop :=
+    forall (starting_qstate : quantum_state) (end_state : state)
+           (k0 k1 : list bool) (actions : list action) (pi : R),
+      multistep (starting_qstate, KD.key_distribution k0 k1)
+        actions end_state pi ->
+      finished (snd end_state) ->
+      In (Transmit KeyDistribution.Verif ExamplesHelpers.Env
+            KeyDistribution.l_ok (Primitives.Bool false)) actions /\
+      ~ In (Transmit KeyDistribution.Verif ExamplesHelpers.Env
+              KeyDistribution.l_abort (Primitives.Bool false)) actions /\
+      exists (Hdim : qstate_dim (fst end_state) = (qstate_dim starting_qstate + 8)%nat)
+             (dst_of : nat -> nat),
+        (forall r owner idx,
+           qstate_map starting_qstate r = Some (owner, idx) ->
+           qstate_map (fst end_state) r = Some (owner, idx) /\ dst_of idx = idx) /\
+        @ray_equiv (2 ^ (qstate_dim starting_qstate + 8)) 1
+          (transport_state_vector Hdim (qstate_vec (fst end_state)))
+          (perm_vec dst_of
+            (append_qubits_vec (qstate_vec starting_qstate)
+              (Q.qow_state k0 :: Q.qow_state k0 :: Q.qow_state k0 :: Q.qow_state k0 ::
+               Q.qow_state k1 :: Q.qow_state k1 :: Q.qow_state k1 :: Q.qow_state k1 :: nil))).
+
+End KeyDistributionSpec.
