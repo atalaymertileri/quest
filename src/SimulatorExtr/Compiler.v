@@ -21,7 +21,11 @@ Fixpoint is_quantum_var (n: nat) (pr: process) : bool :=
 match pr with
 | p_end le => fold_left orb (map (is_in n) le) false
 | p_rec pr => is_quantum_var n pr
-| p_send _ _ _ pr => is_quantum_var n pr
+| p_send _ _ e pr =>
+  match e with
+  | Op _ _ => if is_in n e then false else is_quantum_var n pr
+  | _ => is_in n e || is_quantum_var n pr
+  end
 | p_recv p lPr => fold_left orb (to_list (smap (is_quantum_var (S n)) lPr)) false
 | p_newq pr => is_quantum_var (S n) pr
 | p_unitary _ U le pr => fold_left orb (map (is_in n) le) false || is_quantum_var n pr
@@ -149,10 +153,10 @@ match U, le with
 | _, _ => Some "Error p_unitary 3"
 end.
 
-Fixpoint cases_smap f (index tab_depth: nat) (variable_map: list (bool * string)) (p label fresh_var_name: string) (sl: slist process) : option string :=
+Fixpoint cases_smap f (index tab_depth rec_depth: nat) (variable_map: list (bool * string)) (p label fresh_var_name: string) (sl: slist process) : option string :=
 match sl with
 | slist_x pr => 
-  match f (S tab_depth) ((is_quantum_var 0 pr, fresh_var_name) :: variable_map) pr with
+  match f (S tab_depth) rec_depth ((is_quantum_var 0 pr, fresh_var_name) :: variable_map) pr with
   | None => None
   | Some s => Some (tabs tab_depth ++ "if " ++ label ++ " == " ++ string_of_nat index ++ ":"++newline ++ 
   (if is_quantum_var 0 pr then 
@@ -161,7 +165,7 @@ match sl with
       recv_classical (S tab_depth) p fresh_var_name) ++ s)
   end 
 | slist_xs (Some pr) sl => 
-  match f (S tab_depth) ((is_quantum_var 0 pr, fresh_var_name) :: variable_map) pr, cases_smap f (S index) tab_depth variable_map p label fresh_var_name sl  with
+  match f (S tab_depth) rec_depth ((is_quantum_var 0 pr, fresh_var_name) :: variable_map) pr, cases_smap f (S index) tab_depth rec_depth variable_map p label fresh_var_name sl  with
   | Some s, Some ssl => 
    Some (tabs tab_depth ++ "if " ++ label ++ " == " ++ string_of_nat index ++ ":"++newline ++ 
     (if is_quantum_var 0 pr then 
@@ -170,20 +174,31 @@ match sl with
       recv_classical (S tab_depth) p fresh_var_name) ++ s ++ ssl)
   | _, _ => None
   end
-| slist_xs None sl => cases_smap f (S index) tab_depth variable_map p label fresh_var_name sl
+| slist_xs None sl => cases_smap f (S index) tab_depth rec_depth variable_map p label fresh_var_name sl
 end.
 
-Fixpoint process_to_squid (tab_depth: nat) (variable_map: list (bool * string)) (pr: process): option string :=
+Fixpoint process_to_squid (tab_depth rec_depth: nat) (variable_map: list (bool * string)) (pr: process): option string :=
 match pr with
 | p_end le => Some (tabs tab_depth ++ "return {}" ++ newline)
 | p_rec pr => 
-  match process_to_squid tab_depth variable_map pr with
-  | Some spr => Some (tabs tab_depth ++ "NOT IMPLEMENTED"++newline ++ spr)
-  | None => Some "Error p_rec"
+  match process_to_squid (S tab_depth) (S rec_depth) variable_map pr with
+  | Some spr =>
+      let epilogue :=
+        match rec_depth with
+        | 0 => ""
+        | S parent_id =>
+            tabs tab_depth ++ "if _rec_target == " ++ string_of_nat parent_id ++ ":" ++ newline ++
+            tabs (S tab_depth) ++ "_rec_target = None" ++ newline ++
+            tabs (S tab_depth) ++ "continue" ++ newline ++
+            tabs tab_depth ++ "else:" ++ newline ++
+            tabs (S tab_depth) ++ "break" ++ newline
+        end in
+      Some (tabs tab_depth ++ "while True:" ++ newline ++ spr ++ epilogue)
+  | None => None
   end
 
 | p_send (Pt p) n e pr => 
-  match to_python_expr variable_map e, process_to_squid tab_depth variable_map pr with
+  match to_python_expr variable_map e, process_to_squid tab_depth rec_depth variable_map pr with
   | Some (b, se), Some sP => 
       Some (send_classical tab_depth p (string_of_nat n) ++ (*Sending the label as a classical int*)
       python_send tab_depth b p se ++ sP)
@@ -192,7 +207,7 @@ match pr with
 
 | p_recv (Pt p) lpr => 
   let fresh_var_name := "x" ++ string_of_nat (List.length variable_map) in
-  match cases_smap process_to_squid 0 tab_depth variable_map p "label" fresh_var_name lpr with
+  match cases_smap process_to_squid 0 tab_depth rec_depth variable_map p "label" fresh_var_name lpr with
   | Some sr => 
     Some (recv_classical tab_depth p "label" ++ sr)
   | None => Some "error p_recv"
@@ -200,14 +215,14 @@ match pr with
 
 | p_newq pr => 
   let fresh_var_name := "q" ++ string_of_nat (List.length variable_map) in
-  match process_to_squid tab_depth ((true, fresh_var_name) :: variable_map) pr with
+  match process_to_squid tab_depth rec_depth ((true, fresh_var_name) :: variable_map) pr with
     | Some sP => 
         Some (tabs tab_depth ++ fresh_var_name ++ " = Qubit(connection)"++newline ++ sP)
     | _ => Some "Error p_newq"
   end
 
 | p_unitary n U le pr => 
-  match process_to_squid tab_depth variable_map pr with
+  match process_to_squid tab_depth rec_depth variable_map pr with
   | Some spr => 
     encode_gate tab_depth variable_map U le spr
   | None => Some "Error p_unitary 4"
@@ -215,7 +230,7 @@ match pr with
 
 | p_measure e pr => 
   let fresh_var_name := "c" ++ string_of_nat (List.length variable_map) in
-  (match to_python_expr variable_map e, process_to_squid tab_depth ((false, fresh_var_name) :: variable_map) pr with
+  (match to_python_expr variable_map e, process_to_squid tab_depth rec_depth ((false, fresh_var_name) :: variable_map) pr with
     | Some (true, se), Some sP => 
         Some (tabs tab_depth ++ fresh_var_name ++ " = " ++ se ++ ".measure()"++newline ++
         tabs tab_depth ++ "yield from connection.flush()"++newline ++ sP)
@@ -225,14 +240,25 @@ match pr with
   end)
 
 | p_ite e pr1 pr0 => 
-  (match to_python_expr variable_map e, process_to_squid (tab_depth + 1) variable_map pr1, process_to_squid (tab_depth + 1) variable_map pr0 with
+  (match to_python_expr variable_map e, process_to_squid (tab_depth + 1) rec_depth variable_map pr1, process_to_squid (tab_depth + 1) rec_depth variable_map pr0 with
     | Some (false, se), Some spr1, Some spr0 => 
         Some (tabs tab_depth ++ "if " ++ se ++ ":"++newline ++ spr1 ++ 
         tabs tab_depth ++ "else:"++newline ++ spr0)
     | _, _, _ => Some "Error p_ite"
     end)
 
-| p_var n le => Some ""
+| p_var n le =>
+  if Nat.ltb n rec_depth then
+    let flush_stmt := tabs tab_depth ++ "yield from connection.flush()" ++ newline in
+    if Nat.eqb n 0 then
+      Some (flush_stmt ++ tabs tab_depth ++ "continue" ++ newline)
+    else
+      let target := rec_depth - 1 - n in
+      Some (flush_stmt ++
+            tabs tab_depth ++ "_rec_target = " ++ string_of_nat target ++ newline ++
+            tabs tab_depth ++ "break" ++ newline)
+  else
+    None
 end.
 
 Fixpoint participant_list_string (l: list participant):=
@@ -258,7 +284,7 @@ end.
 
 Definition create_class (participants: list participant) (p: participant) (P: process) :=
 let other_participants := participant_list_string (remove participant_dec p participants) in
-match p, process_to_squid 2 nil P with
+match p, process_to_squid 2 0 nil P with
 | Pt p, Some prog =>  
 Some ("class "++p++"Program(Program):"++newline++
   tabs 1 ++ "@property"++newline++
@@ -271,6 +297,7 @@ Some ("class "++p++"Program(Program):"++newline++
   tabs 1 ++ ")"++newline++newline++
   tabs 1 ++ "def run(self, context: ProgramContext):"++newline++
   tabs 2 ++ "connection = context.connection"++newline++
+  tabs 2 ++ "_rec_target = None"++newline++
   prog++newline++
   tabs 2 ++ "return {}")
 | _, _ => None
