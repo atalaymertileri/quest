@@ -102,7 +102,7 @@ Definition teleport_wire_correspondence
 *)
 
 Definition cz_on_wires (N iA iB : nat) : Square (2 ^ N) :=
-  @uc_eval N (SQIR.seq (SQIR.seq (SQIR.H iB) (SQIR.CNOT iA iB)) (SQIR.H iB)).
+  @uc_eval N (SQIR.useq (SQIR.useq (SQIR.H iB) (SQIR.CNOT iA iB)) (SQIR.H iB)).
 
 
 (** ** 2. Redesigned Functional Correctness Statements *)
