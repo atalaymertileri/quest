@@ -15,7 +15,7 @@ Require Import Reals Nat Bool List Lia.
 Require Import Coq.Logic.Classical_Prop.
 Require Import Coq.Program.Equality.
 Require Import Automation FMap header Primitives Process.
-Require Import FunctionalCorrectnessHelpers StateSpecHelpers CorrectnessSpecs.
+Require Import StateSpecHelpers CorrectnessSpecs.
 Require Export BasisSemantics.
 
 Local Open Scope nat_scope.

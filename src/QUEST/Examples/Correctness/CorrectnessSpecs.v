@@ -10,8 +10,7 @@
       5. Quantum Key Distribution ([KeyDistribution.key_distribution])
 
     **Motivation (Beyond Minimal Input States):**
-    Earlier functional correctness theorems ([QTCorrectness.QuantumTeleportation_correct]
-    and [QGTCorrectness.QuantumGateTeleportation_correct]) restricted the initial
+    Earlier minimal-state functional correctness statements restricted the initial
     quantum state to the minimal register containing only the protocol's own input
     qubits at fixed wire indices (e.g., [length = 1] with [q] at wire [0], or
     [length = 2] with [qA, qB] at wires [0, 1]).
@@ -37,7 +36,6 @@
 From SQIR Require Import SQIR UnitaryOps.
 Require Import Reals Nat Bool List Lia.
 Require Import Automation FMap header Primitives Process.
-Require Import FunctionalCorrectnessHelpers.
 Require Export StateSpecHelpers QOWSpec.
 
 (* Require the example modules qualified (without polluting the namespace with

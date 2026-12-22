@@ -19,7 +19,7 @@ Require Import Reals Nat Bool List Lia Permutation.
 Require Import Coq.Logic.Classical_Prop.
 Require Import Automation FMap header Primitives Process Typechecking ListUtils.
 Require Import ExamplesHelpers QOWSpec.
-Require Import FunctionalCorrectnessHelpers StateSpecHelpers CorrectnessSpecs.
+Require Import StateSpecHelpers CorrectnessSpecs.
 Require Import BasisSemantics StepSemantics.
 Require KeyDistribution.
 
@@ -1730,7 +1730,7 @@ Module KeyDistributionCorrectness (Q : QOW).
   Qed.
 
   (* Main theorem — note: remaining concrete non-QOW step proof follows the exact
-     same helper-lemma structure as BCCorrectness / QGTNewCorrectness! *)
+     same helper-lemma structure as BCCorrectness / QGTCorrectness! *)
   Lemma kd_qamp_gate_any : forall qs0 k0 k1 qs qs' slots qa p q1 q2 o1 o2 kb done op (rem : list qs_gate) other
       (Hdim1 : qstate_dim qs' = qstate_dim qs) ia i1 i2,
     kd_slots_ok qs0 qs slots ->

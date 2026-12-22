@@ -10,7 +10,7 @@
 From SQIR Require Import SQIR UnitaryOps.
 Require Import Reals Nat Bool List Lia.
 Require Import Automation FMap header Primitives Process ExamplesHelpers.
-Require Import FunctionalCorrectnessHelpers StateSpecHelpers CorrectnessSpecs.
+Require Import StateSpecHelpers CorrectnessSpecs.
 Require Import BasisSemantics StepSemantics.
 Require SecretSharing.
 

@@ -16,12 +16,61 @@
 From SQIR Require Import SQIR UnitaryOps.
 Require Import Reals Nat Bool List Lia.
 Require Import Automation FMap header Primitives Process.
-Require Import FunctionalCorrectnessHelpers.
-
 (* Keep [nat_scope] local so importing this module does not override scopes
-   in downstream developments (and do not [Export] [FunctionalCorrectnessHelpers],
-   which opens [R_scope]/[C_scope]/[matrix_scope] globally). *)
+   in downstream developments. *)
 Local Open Scope nat_scope.
+
+
+(** ** 0. Ray Equivalence and State-Vector Dimension Transport *)
+
+(* Equality of rays permits both normalization and global phase. *)
+Definition ray_equiv {m n : nat} (v w : Matrix m n) : Prop :=
+  exists c : Complex.C, c <> Complex.C0 /\ v = (c .* w)%M.
+
+Lemma ray_equiv_refl : forall m n (v : Matrix m n), @ray_equiv m n v v.
+Proof.
+  intros; exists Complex.C1; split; [nonzero|symmetry; apply Mscale_1_l].
+Qed.
+
+Lemma ray_equiv_trans : forall m n (u v w : Matrix m n),
+  @ray_equiv m n u v -> @ray_equiv m n v w -> @ray_equiv m n u w.
+Proof.
+  intros m n u v w [a [Ha Hu]] [b [Hb Hv]].
+  exists (a * b)%C; split; [apply Cmult_neq_0; assumption|].
+  rewrite Hu, Hv, Mscale_assoc. reflexivity.
+Qed.
+
+Lemma ray_equiv_sym : forall m n (v w : Matrix m n),
+  @ray_equiv m n v w -> @ray_equiv m n w v.
+Proof.
+  intros m n v w [c [Hc Heq]].
+  exists (/ c)%C; split.
+  - intro Hzero; apply Hc; exact (proj1 (Cinv_eq_0_iff c) Hzero).
+  - rewrite Heq, Mscale_assoc, Cinv_l by exact Hc.
+    symmetry; apply Mscale_1_l.
+Qed.
+
+Lemma ray_equiv_linear : forall m n p (A : Matrix m n) (v w : Matrix n p),
+  @ray_equiv n p v w -> @ray_equiv m p (A × v)%M (A × w)%M.
+Proof.
+  intros m n p A v w [c [Hc Heq]]. exists c; split; [exact Hc|].
+  rewrite Heq. apply Mscale_mult_dist_r.
+Qed.
+
+Lemma ray_equiv_kron : forall m n p q
+    (v w : Matrix m n) (a b : Matrix p q),
+  @ray_equiv m n v w -> @ray_equiv p q a b ->
+  @ray_equiv (m * p) (n * q) (v ⊗ a)%M (w ⊗ b)%M.
+Proof.
+  intros m n p q v w a b [c [Hc Hv]] [d [Hd Ha]].
+  exists (c * d)%C; split; [apply Cmult_neq_0; assumption|].
+  rewrite Hv, Ha, Mscale_kron_dist_l, Mscale_kron_dist_r, Mscale_assoc.
+  reflexivity.
+Qed.
+
+Lemma transport_state_vector_value : forall n m (Hnm : n = m)
+    (v : state_vector n), transport_state_vector Hnm v = v.
+Proof. intros n m Hnm v; destruct Hnm; reflexivity. Qed.
 
 
 (** ** 1. Quantum State Accessors

@@ -1,6 +1,8 @@
 _build/src/
 _build/.action-trace/
 _build/default/
+_build/converter.ml
+_build/converter.mli
 .vscode/
 session-types-lib/
 .lia.cache
@@ -28,7 +30,6 @@ trace.csexp.old
 *.vo
 *.vok
 *.vos
-
 
 # Coqpilot auxiliary files
 *_cp_aux.v
