@@ -228,7 +228,7 @@ Qed.
 
 Inductive step : state -> action -> state -> R -> Prop :=
 | Comm_C: 
-    forall p q (l: label) e P lQ l Q v (s1: finite_map participant process) q_state,
+    forall p q e P lQ (l: label) Q v (s1: finite_map participant process) q_state,
     s1 p = Some (p_send q l e P) ->
     s1 q = Some (p_recv p lQ) ->
     p <> q ->
@@ -239,7 +239,7 @@ Inductive step : state -> action -> state -> R -> Prop :=
     let s2 := (insert (insert s1 q Q') p P) in
     step (q_state, s1) (Transmit p q l v) (q_state, s2) 1%R
 | Comm_Q: 
-    forall p q (l: label) e P lQ l Q v (s1: finite_map participant process)
+    forall p q e P lQ (l: label) Q v (s1: finite_map participant process)
       (q_state q_state' : quantum_state) (n : nat)
       (Hlookup : (proj1_sig (projT1 q_state)) v = Some (p, n)),
     s1 p = Some (p_send q l e P) ->
@@ -422,15 +422,15 @@ Lemma step_inv_Comm_Q : forall (q_state : quantum_state)
     step (q_state, s1) (Transmit p q l (QVal v)) (q_state', s2) r ->
     s1 p = Some (p_send q l e P) ->
     s1 q = Some (p_recv p lQ) ->
-    exists  Q old n
-      (Hlookup : (proj1_sig (projT1 q_state)) v = Some (old, n)),
+    exists Q n
+      (Hlookup : (proj1_sig (projT1 q_state)) v = Some (p, n)),
        p <> q /\
       header.onth l lQ = Some Q /\
       evaluate_expression e = Some (QVal v) /\
       q_state' = transfer_qubit_from_lookup
         (proj1_sig (projT1 q_state)) (proj2_sig (projT1 q_state))
         (proj1_sig (projT2 q_state)) (proj2_sig (projT2 q_state))
-        q v old n Hlookup /\
+        q v p n Hlookup /\
       unfoldM (insert (insert s1 q
         (subst_expression_in_process 0 0 (Val (QVal v)) Q)) p P) s2 /\
       r = 1%R.
@@ -448,7 +448,7 @@ Proof.
     assert (e0 = e) by congruence. subst e0.
     assert (P0 = P) by congruence. subst P0.
     assert (lQ0 = lQ) by congruence. subst lQ0.
-    exists Q, p, n, Hlookup.
+    exists Q, n, Hlookup.
     split; [exact H1|]. split; [exact H2|]. split; [exact H3|].
     split; [reflexivity|]. split; [apply unfoldM_refl|reflexivity].
   - inversion Hsrc; inversion Hdst; subst.
@@ -459,8 +459,8 @@ Proof.
       (p_recv p lQ) H Hq
       ltac:(intros R Hneq; discriminate Hneq)) as Hq'.
     destruct (IHHstep qs M1' qs' ss' eq_refl eq_refl eq_refl Hp' Hq')
-      as [Q [old [n [Hlookup [Hneq [Hnth [Heval [Hqs [Hmid Hr]]]]]]]]].
-    exists Q, old, n, Hlookup. split; [exact Hneq|].
+      as [Q [n [Hlookup [Hneq [Hnth [Heval [Hqs [Hmid Hr]]]]]]]].
+    exists Q, n, Hlookup. split; [exact Hneq|].
     split; [exact Hnth|]. split; [exact Heval|]. split; [exact Hqs|].
     split.
     + eapply unfoldM_trans.
@@ -481,8 +481,8 @@ forall (s1 : session) p q l v (q_state q_state' : quantum_state) (s2 : session) 
       unfoldM (insert (insert s1 q
         (subst_expression_in_process 0 0 (Val v) Q)) p P) s2 /\
       q_state' = q_state /\ r = 1%R) \/
-      (exists v' Q old n
-      (Hlookup : (proj1_sig (projT1 q_state)) v' = Some (old, n)),
+      (exists v' Q n
+      (Hlookup : (proj1_sig (projT1 q_state)) v' = Some (p, n)),
       v = (QVal v') /\
        p <> q /\
       header.onth l lQ = Some Q /\
@@ -490,7 +490,7 @@ forall (s1 : session) p q l v (q_state q_state' : quantum_state) (s2 : session) 
       q_state' = transfer_qubit_from_lookup
         (proj1_sig (projT1 q_state)) (proj2_sig (projT1 q_state))
         (proj1_sig (projT2 q_state)) (proj2_sig (projT2 q_state))
-        q v' old n Hlookup /\
+        q v' p n Hlookup /\
       unfoldM (insert (insert s1 q
         (subst_expression_in_process 0 0 (Val (QVal v')) Q)) p P) s2 /\
       r = 1%R).
@@ -614,7 +614,8 @@ Lemma step_inv_Meas : forall (q_state : quantum_state)
         (proj1_sig (projT2 q_state)) (proj2_sig (projT2 q_state))
         q p n r Hlookup Hlen Hnonzero /\
       unfoldM (insert s1 p
-        (subst_expression_in_process 0 0 (Val (Bool r)) P)) s2.
+        (subst_expression_in_process 0 0 (Val (Bool r)) P)) s2 /\
+      pi = Hprob!.
 Proof.
   intros q_state s1 p e P q_state' s2 pi Hproc Hstep.
   remember (Tau p) as a eqn:Ha.
@@ -630,15 +631,17 @@ Proof.
     assert (e = Val (QVal q)) by congruence.
     assert (P = P0) by congruence. subst P0.
     exists q, n, r, pi, Hlookup, Hlen, Hnonzero.
-    split; [assumption|]. split; [exact H0|apply unfoldM_refl].
+    split; [assumption|]. split; [exact H0|].
+    split; [apply unfoldM_refl|reflexivity].
   - congruence.
   - inversion Hsrc; inversion Hdst; subst.
     pose proof (unfoldM_lookup_nonrec ss M1' p (p_measure e P) H Hproc
       ltac:(intros R Hneq; discriminate Hneq)) as Hproc'.
     destruct (IHHstep qs M1' qs' ss' eq_refl eq_refl eq_refl Hproc')
-      as [q [n [r0 [Hprob [Hlookup [Hlen [Hnonzero [He [Hmeasure Hmid]]]]]]]]].
+      as [q [n [r0 [Hprob [Hlookup [Hlen [Hnonzero [He [Hmeasure [Hmid Hpi]]]]]]]]]].
     exists q, n, r0, Hprob, Hlookup, Hlen, Hnonzero.
     split; [exact He|]. split; [exact Hmeasure|].
+    split; [|exact Hpi].
     eapply unfoldM_trans.
     + apply unfoldM_insert. exact H.
     + exact Hmid.

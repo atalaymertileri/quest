@@ -80,8 +80,15 @@ Module Type QOW.
       terminating execution starting with [s p = Some (qow k cont)], the [qow]
       call can be executed first on some fresh qubit [q] in state [qow_state k],
       leaving a terminating execution [la'] with the exact same set of
-      [Transmit] actions whose final state [end_state'] relates to [end_state]
-      via [wire_perm_equiv_rel (qstate_map qs) end_state' end_state].
+      *classical* [Transmit] actions whose final state [end_state'] relates to
+      [end_state] via [wire_perm_equiv_rel (qstate_map qs) end_state' end_state].
+
+      Restricting [Transmit] preservation to classical payloads ([forall qr, v <> QVal qr])
+      is essential for soundness/realizability: because [Meas] deletes measured
+      references from [qm], a trace [la] can allocate, transmit, and measure a
+      qubit reference [q0] before [qow] recycles [q0]; pulling [qow] forward
+      keeps [q0] live in [qm] and therefore alpha-renames that intermediate
+      quantum transmission while preserving all classical [Transmit] actions.
 
       Any pre-existing spectator wires in [qs] keep their exact owners and wire
       indices; only newly allocated wires (e.g., from concurrent [p_newq] calls
@@ -97,7 +104,8 @@ Module Type QOW.
              (la' : list action) (end_state' : state) (pi' : R),
         appends_qubit_state qs p q (qow_state k) qs' /\
         (forall p' q' l v,
-           In (Transmit p' q' l v) la <-> In (Transmit p' q' l v) la') /\
+           (forall qr, v <> QVal qr) ->
+           (In (Transmit p' q' l v) la <-> In (Transmit p' q' l v) la')) /\
         finished (snd end_state') /\
         wire_perm_equiv_rel (qstate_map qs) end_state' end_state /\
         multistep

@@ -182,7 +182,7 @@ From Paco Require Import paco.
         cguarded_session (snd s1) -> cguarded_session (snd s2))
       _ _ _ _ _ _ _ _ (qstate, M) (Transmit p q l v) (qstate', M') pi
       Hstep eq_refl).
-    - intros p0 q0 l0 e P lQ l0' Q v0 s1 qs Hsend Hrecv Hneq Hnth
+    - intros p0 q0 e P lQ l0' Q v0 s1 qs Hsend Hrecv Hneq Hnth
         Heval Hnotq Q' s2 Hact Hguard.
       inversion Hact; subst.
       unfold cguarded_session in *.
@@ -202,7 +202,7 @@ From Paco Require Import paco.
           rewrite insert_neq in Htarget by congruence.
           rewrite insert_neq in Htarget by congruence.
           eapply Hguard; exact Htarget.
-    - intros p0 q0 l0 e P lQ l0' Q v0 s1 qs qs' n Hlookup
+    - intros p0 q0 e P lQ l0' Q v0 s1 qs qs' n Hlookup
         Hsend Hrecv Hneq Hnth Heval Htransfer Q' s2 Hact Hguard.
       inversion Hact; subst.
       unfold cguarded_session in *.
@@ -326,7 +326,7 @@ From Paco Require Import paco.
         forall t, process_qubit_owner_agrees_by (snd s2) (fst s2) t)
       _ _ _ _ _ _ _ _ (qstate, M) a (qstate', M') pi Hstep
       Htyped Hstate Howners).
-    - intros p0 q0 l0 e P lQ l1 Q v0 s1 qs Hsend Hrecv Hneq
+    - intros p0 q0 e P lQ l1 Q v0 s1 qs Hsend Hrecv Hneq
         Hnth Heval Hnotq Q' s2 Htyped0 Hstate0 Howners0 t.
       unfold process_qubit_owner_agrees_by.
       intros P' Htarget q0' Hin owner n Hqmap.
@@ -354,7 +354,7 @@ From Paco Require Import paco.
           rewrite insert_neq in Htarget by congruence.
           rewrite insert_neq in Htarget by congruence.
           eapply (Howners0 t P' Htarget q0' Hin owner n Hqmap).
-    - intros p0 q0 l0 e P lQ l1 Q v0 s1 qs qs' n Hlookup
+    - intros p0 q0 e P lQ l1 Q v0 s1 qs qs' n Hlookup
         Hsend Hrecv Hneq Hnth Heval Htransfer Q' s2 Htyped0 Hstate0
         Howners0 t.
       assert (He : e = Val (QVal v0)).

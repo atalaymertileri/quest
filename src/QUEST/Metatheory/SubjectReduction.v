@@ -1641,7 +1641,7 @@ Proof.
     end.
     - (* Classical communication. *)
       inversion H6; subst.
-      rename p0 into p; rename q0 into q; rename l1 into l0; rename v0 into v.
+      rename p0 into p; rename q0 into q; rename v0 into v.
       unfold typecheck_session in H10.
       destruct H10 as [lqc [Hreg [Hbal [Hassoc [Hpart
         [Hlen [Hperm HtypedOld]]]]]]].
@@ -1792,7 +1792,7 @@ Proof.
         exact HtypedNew.
     - (* Quantum communication. *)
       inversion H6; subst.
-      rename p0 into p; rename q0 into q; rename l1 into l0.
+      rename p0 into p; rename q0 into q.
       unfold typecheck_session in H10.
       destruct H10 as [lqc [Hreg [Hbal [Hassoc [Hpart
         [Hlen [Hperm HtypedOld]]]]]]].

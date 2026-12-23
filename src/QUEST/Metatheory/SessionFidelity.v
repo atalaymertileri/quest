@@ -1737,12 +1737,8 @@ Proof.
       process_qubit_owner_agrees_by (snd s') (fst s') t)
     _ _ _ _ _ _ _ _ (qstate, M) (Tau actor) (qstate', M') pi Hstep
     actor owner_pt eq_refl).
-  - intros p q l e P lQ l0 Q v s1 qs Hsend Hrecv Hneq Hnth Heval Hnotq
-      Q' s2 actor0 t Ha Hactor Howned.
-    discriminate.
-  - intros p q l e P lQ l0 Q v s1 qs qs' old n Hlookup Hsend Hrecv Hneq
-      Hnth Heval Htransfer Q' s2 actor0 t Ha Hactor Howned.
-    discriminate.
+  - intros; discriminate.
+  - intros; discriminate.
   - intros p P s1 qs q Hfresh Hsrc q_state2 s2 actor0 t Ha Hactor Howned.
     inversion Ha; subst actor0.
     unfold process_qubit_owner_agrees_by.
@@ -1954,12 +1950,8 @@ Proof.
       session_avoids_qubit (snd s) q -> session_avoids_qubit (snd s') q)
     _ _ _ _ _ _ _ _ (qstate, M) (Tau actor) (qstate', M') pi Hstep
     actor q eq_refl).
-  - intros p q0 l e P lQ l0 Q v s1 qs Hsend Hrecv Hneq Hnth Heval Hnotq
-      Q' s2 actor0 dummy Ha Hpresent Havoid.
-    discriminate.
-  - intros p q0 l e P lQ l0 Q v s1 qs qs' old n Hlookup Hsend Hrecv Hneq
-      Hnth Heval Htransfer Q' s2 actor0 dummy Ha Hpresent Havoid.
-    discriminate.
+  - intros; discriminate.
+  - intros; discriminate.
   - intros p P s1 qs qnew Hfresh Hsrc q_state2 s2 actor0 dummy Ha Hpresent Havoid.
     inversion Ha; subst actor0.
     unfold session_avoids_qubit.
@@ -2084,12 +2076,8 @@ Proof.
       quantum_map_of (fst s') q <> None)
     _ _ _ _ _ _ _ _ (qstate, M) (Tau actor) (qstate', M') pi Hstep
     actor q eq_refl).
-  - intros p q0 l e P lQ l0 Q v s1 qs Hsend Hrecv Hneq Hnth Heval Hnotq
-      Q' s2 actor0 dummy Ha Havoid Hpresent.
-    discriminate.
-  - intros p q0 l e P lQ l0 Q v s1 qs qs' old n Hlookup Hsend Hrecv Hneq
-      Hnth Heval Htransfer Q' s2 actor0 dummy Ha Havoid Hpresent.
-    discriminate.
+  - intros; discriminate.
+  - intros; discriminate.
   - intros p P s1 qs qnew Hfresh Hsrc q_state2 s2 actor0 dummy Ha Havoid Hpresent.
     inversion Ha; subst actor0.
     destruct (quantum_map_of qs dummy) as [[owner n0]|] eqn:Hmap;
@@ -2159,9 +2147,9 @@ Proof.
       (exists p, a = Tau p) ->
       cguarded_session (snd s) -> cguarded_session (snd s'))
     _ _ _ _ _ _ _ _ (qstate, M) a (qstate', M') pi Hstep).
-  - intros p q l e P lQ l0 Q v s1 qs Hsend Hrecv Hneq Hnth Heval Hnotq Q' s2 Htau Hguard.
+  - intros p q e P lQ l Q v s1 qs Hsend Hrecv Hneq Hnth Heval Hnotq Q' s2 Htau Hguard.
     destruct Htau as [pt Htau]; discriminate.
-  - intros p q l e P lQ l0 Q v s1 qs qs' n Hlookup
+  - intros p q e P lQ l Q v s1 qs qs' n Hlookup
       Hsend Hrecv Hneq Hnth Heval Htransfer Q' s2 Htau Hguard.
     destruct Htau as [pt Htau]; discriminate.
   - intros p P s1 qs q Hfresh Hsrc q_state2 s2 Htau Hguard pt P' Htarget.
@@ -2259,12 +2247,8 @@ Proof.
         internal_prefix_height P' < internal_prefix_height P)
     _ _ _ _ _ _ _ _ (qstate, M) (Tau actor) (qstate', M') pi Hstep
     actor eq_refl).
-  - intros p q l e P lQ l0 Q v s1 qs Hsend Hrecv Hneq Hnth Heval Hnotq
-      Q' s2 actor0 Ha Hguard.
-    discriminate.
-  - intros p q l e P lQ l0 Q v s1 qs qs' n Hlookup Hsend Hrecv Hneq
-      Hnth Heval Htransfer Q' s2 actor0 Ha Hguard.
-    discriminate.
+  - intros; discriminate.
+  - intros; discriminate.
   - intros p P s1 qs q Hfresh Hsrc q_state2 s2 actor0 Ha Hguard.
     inversion Ha; subst actor0.
     exists (p_newq P), (subst_expression_in_process 0 0 (Val (QVal q)) P).
@@ -2331,13 +2315,8 @@ Proof.
       internal_prefix_height P' <= internal_prefix_height P)
     _ _ _ _ _ _ _ _ (qstate, M) (Tau actor) (qstate', M') pi Hstep
     actor owner_pt eq_refl).
-  - intros p q l e P lQ l0 Q v s1 qs Hsend Hrecv Hneq Hnth Heval Hnotq
-      Q' s2 actor0 t Ha Hactor Hguard P0 P0' Hsource Htarget.
-    discriminate.
-  - intros p q l e P lQ l0 Q v s1 qs qs' n Hlookup Hsend Hrecv Hneq
-      Hnth Heval Htransfer Q' s2 actor0 t Ha Hactor Hguard P0 P0'
-      Hsource Htarget.
-    discriminate.
+  - intros; discriminate.
+  - intros; discriminate.
   - intros p P s1 qs q Hfresh Hsrc q_state2 s2 actor0 t Ha Hactor Hguard
       P0 P0' Hsource Htarget.
     inversion Ha; subst actor0.
@@ -2901,7 +2880,6 @@ Proof.
                 eapply Comm_C with (p := p) (q := q) (l := l)
                   (e := e) (P := Psend) (lQ := cont) (Q := Qbranch)
                   (v := Primitives.Nat n0) (s1 := Sbase) (q_state := qstate).
-                - exact l.
                 - unfold Sbase; rewrite insert_eq; reflexivity.
                 - unfold Sbase; rewrite insert_neq by congruence.
                   rewrite insert_eq; reflexivity.
@@ -2970,7 +2948,6 @@ Proof.
                 eapply Comm_C with (p := p) (q := q) (l := l)
                   (e := e) (P := Psend) (lQ := cont) (Q := Qbranch)
                   (v := Primitives.Bool b) (s1 := Sbase) (q_state := qstate).
-                - exact l.
                 - unfold Sbase; rewrite insert_eq; reflexivity.
                 - unfold Sbase; rewrite insert_neq by congruence.
                   rewrite insert_eq; reflexivity.
@@ -3056,7 +3033,6 @@ Proof.
                     (proj1_sig (projT2 qstate)) (proj2_sig (projT2 qstate))
                     q qv p n0 Hlookup)
                   (n := n0) (Hlookup := Hlookup).
-                - exact l.
                 - unfold Sbase; rewrite insert_eq; reflexivity.
                 - unfold Sbase; rewrite insert_neq by congruence.
                   rewrite insert_eq; reflexivity.
@@ -3162,6 +3138,35 @@ Proof.
   split; [exact Hctx2|]. split; [exact Hgstep2|].
   exists qstate, qstate2, pi, qcontext2, M2, la.
   split; [exact Hmulti|exact Htyped2].
+Qed.
+
+Theorem progress_on_state `{good_merge}:
+forall G delta q_context M,
+typecheck_session q_context M delta G ->
+variable_closed_session M ->
+(forall p P, M p = Some P -> cguardedP P) ->
+G = gtt_end \/
+forall qs1,
+  state_covers_qubits_in_context q_context qs1 ->
+  (forall p, process_qubit_owner_agrees_by M qs1 p) ->
+  exists qs2 a M' pi, step (qs1, M) a (qs2, M') pi.
+Proof.
+  intros G delta q_context M Htyped Hclosed Hguard.
+  destruct (progress G delta q_context M Htyped Hclosed Hguard)
+    as [Hend | [qstate0 [qstate1 [a [M1 [pi Hstep]]]]]].
+  - left; exact Hend.
+  - right; intros qstate Hcovers Hagree.
+    destruct a as [p | p q l v].
+    + pose proof (process_qubits_available_from_typed_session_context
+        q_context M delta G qstate p Htyped Hcovers (Hagree p)) as Howned.
+      destruct (replay_tau_step_on_state qstate0 M qstate1 M1 p pi
+        qstate Hstep Howned) as [qstate2 [M2 [pi2 Hstep2]]].
+      exists qstate2, (Tau p), M2, pi2; exact Hstep2.
+    + pose proof (process_qubits_available_from_typed_session_context
+        q_context M delta G qstate p Htyped Hcovers (Hagree p)) as Howned.
+      destruct (replay_transmit_step_on_state qstate0 M qstate1 M1
+        p q l v pi qstate Hstep Howned) as [qstate2 [M2 Hstep2]].
+      exists qstate2, (Transmit p q l v), M2, 1%R; exact Hstep2.
 Qed.
 
 Theorem deadlock_freedom `{good_merge}:

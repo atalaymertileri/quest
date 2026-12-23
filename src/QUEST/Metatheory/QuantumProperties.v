@@ -1032,7 +1032,7 @@ Proof.
   - (* Classical communication. *)
     destruct (subject_reduction_via_association_2 M0
       (insert (insert M0 q (subst_expression_in_process 0 0 (Val v) Q)) p P)
-      1 qs qs delta0 G0 p q l0 v context0 H8 H10)
+      1 qs qs delta0 G0 p q l v context0 H8 H10)
       as [context2 [delta2 [G2 [e2 [S [Hrel [Hinc [Hctx [Hg [Heval [Hexpr Htyped']]]]]]]]]]].
     assert (Hsupport : forall x,
       In x (free_qubits_session M0) <->
@@ -1054,7 +1054,7 @@ Proof.
       (transfer_qubit_from_lookup (proj1_sig (projT1 qs))
         (proj2_sig (projT1 qs)) (proj1_sig (projT2 qs))
         (proj2_sig (projT2 qs)) q v p n Hlookup)
-      delta0 G0 p q l0 (QVal v) context0 H8 H10)
+      delta0 G0 p q l (QVal v) context0 H8 H10)
       as [context2 [delta2 [G2 [e2 [S [Hrel [Hinc [Hctx [Hg [Heval [Hexpr Htyped']]]]]]]]]]].
     assert (Hsupport : forall x,
       In x (free_qubits_session M0) <->
@@ -2458,7 +2458,7 @@ Proof.
   dependent induction Hstep; intros; cleanup; try congruence.
   - destruct (qubit_register_minimality_zero_state_on_context p context)
       as [qstate_min [Hsafe _]].
-    assert (Hreplay : step (qstate_min, M) (Transmit p q l0 v)
+    assert (Hreplay : step (qstate_min, M) (Transmit p q l v)
       (qstate_min, insert (insert M q
         (subst_expression_in_process 0 0 (Val v) Q)) p P) 1).
     { eapply Comm_C; eauto. }
@@ -2472,12 +2472,12 @@ Proof.
     + exact Htyped'.
   - assert (Heval_literal : e = Val (QVal v)).
     { eapply qsafe_eval_qubit_value_is_literal; exact H4. }
-    assert (Hqfree : In v (free_qubits (p_send q l0 e P))).
+    assert (Hqfree : In v (free_qubits (p_send q l e P))).
     { subst e; simpl; left; reflexivity. }
     assert (Hqsession : In v (free_qubits_session M)).
     {
       apply (proj2 (free_qubits_session_update M p
-        (p_send q l0 e P) v H)); left; exact Hqfree.
+        (p_send q l e P) v H)); left; exact Hqfree.
     }
     pose proof (typecheck_session_qubit_use_exact M delta G context Htyped v)
       as Hsupport.
@@ -2490,12 +2490,12 @@ Proof.
       (proj1_sig (projT1 qstate_min)) (proj2_sig (projT1 qstate_min))
       (proj1_sig (projT2 qstate_min)) (proj2_sig (projT2 qstate_min))
       q v p nmin Hlookup_min).
-    assert (Hreplay : step (qstate_min, M) (Transmit p q l0 (QVal v))
+    assert (Hreplay : step (qstate_min, M) (Transmit p q l (QVal v))
       (qstate_min', insert (insert M q
         (subst_expression_in_process 0 0 (Val (QVal v)) Q)) p P) 1).
     {
       unfold qstate_min'.
-      eapply Comm_Q with (p := p) (q := q) (l := l0) (e := e)
+      eapply Comm_Q with (p := p) (q := q) (l := l) (e := e)
         (P := P) (lQ := lQ) (Q := Q) (v := v) (s1 := M)
         (q_state := qstate_min) (q_state' :=
           transfer_qubit_from_lookup

@@ -3387,8 +3387,8 @@ Module KeyDistributionCorrectness (Q : QOW).
             by (unfold s', proc_S; cbn [subst_expression_in_process subst_expression Nat.eqb Nat.ltb]; rewrite S_tail_subst_noop; reflexivity); exact Hms'. }
         destruct (IHq (7 - j) ltac:(unfold kd_rem_qow in Hrq; lia) la' end_state' pi' sent_ok qs' s' Hinv' Hms_s' Hfin')
           as [Hok_l [Hnab_l [Hdim' [dst' [Hbd' [Hsp' Hray']]]]]].
-        split; [intro Hsf; rewrite Htx_eq; exact (Hok_l Hsf)|].
-        split; [intro Hc; apply Hnab_l; rewrite <- Htx_eq; exact Hc|].
+        split; [intro Hsf; rewrite Htx_eq by (intros ?; discriminate); exact (Hok_l Hsf)|].
+        split; [intro Hc; apply Hnab_l; rewrite <- Htx_eq by (intros ?; discriminate); exact Hc|].
         destruct Hperm as [_ [Hdim_p [perm [Hfix [Hcorr Hray_p]]]]].
         pose proof (wire_perm_equiv_in_bounds (qstate_map qs) end_state' end_state Hdim_p perm Hcorr Hdim_p) as Hperm_bd.
         assert (Hperm_bd8 : forall w, w < qstate_dim qs0 + 8 -> perm w < qstate_dim qs0 + 8)

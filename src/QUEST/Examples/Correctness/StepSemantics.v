@@ -282,7 +282,7 @@ Lemma step_meas_amp : forall qs (s : session) p q P qs' s' r owner idx,
 Proof.
   intros qs s p q P qs' s' r owner idx Hp Hlookup Hstep.
   destruct (step_inv_Meas qs s p (Val (QVal q)) P qs' s' r Hp Hstep)
-    as [q' [idx' [b [Hprob [Hlk' [Hlen [Hnz [Heq [Hmeas Hunf]]]]]]]]].
+    as [q' [idx' [b [Hprob [Hlk' [Hlen [Hnz [Heq [Hmeas [Hunf _]]]]]]]]]].
   inversion Heq; subst q'.
   pose proof Hlk' as Hlk0; change (qstate_map qs q = Some (p, idx')) in Hlk0.
   rewrite Hlookup in Hlk0; inversion Hlk0; subst owner idx'.
@@ -326,9 +326,9 @@ Proof.
     as [e' [P' [lQ' [HeqP _]]]].
   inversion HeqP; subst l_send e' P'.
   destruct (step_inv_Comm_Q qs s p q l v qs' s' r e P lQ Hstep Hp Hq)
-    as [Q [old [idx [Hlk [Hneq [Hnth [Heval [Hqs' [Hunf Hr]]]]]]]]].
+    as [Q [idx [Hlk [Hneq [Hnth [Heval [Hqs' [Hunf Hr]]]]]]]].
   subst qs' r.
-  exists Q, old, idx, (transfer_qubit_dim _ _ _ _ q v old idx Hlk).
+  exists Q, p, idx, (transfer_qubit_dim _ _ _ _ q v p idx Hlk).
   repeat split; try assumption.
   - apply transfer_qubit_map_eq.
   - intros r' Hne; apply transfer_qubit_map_neq; exact Hne.
@@ -382,10 +382,10 @@ Proof.
   inversion HeqP; subst l_send e' P'.
   destruct (step_inv_Comm s p q l v qs qs' s' r (Val (QVal q_sent)) P lQ Hstep Hp Hq)
     as [[Hnotq [? [_ [_ [Heval _]]]]]|
-        [v' [Q [old [idx [Hlk [Hv [Hneq [Hnth [Heval [Hqs' [Hunf Hr]]]]]]]]]]]].
+        [v' [Q [idx [Hlk [Hv [Hneq [Hnth [Heval [Hqs' [Hunf Hr]]]]]]]]]]].
   - simpl in Heval; inversion Heval; exfalso; exact (Hnotq q_sent (eq_sym H0)).
   - simpl in Heval; inversion Heval; subst v' v qs' r.
-    exists Q, old, idx, (transfer_qubit_dim _ _ _ _ q q_sent old idx Hlk).
+    exists Q, p, idx, (transfer_qubit_dim _ _ _ _ q q_sent p idx Hlk).
     repeat split; try assumption.
     + apply transfer_qubit_map_eq.
     + intros r' Hne; apply transfer_qubit_map_neq; exact Hne.
@@ -412,7 +412,7 @@ Proof.
   inversion HeqP; subst l_send e' P'.
   destruct (step_inv_Comm s p q l v qs qs' s' r (Val v_sent) P lQ Hstep Hp Hq)
     as [[_ [Q [Hneq [Hnth [Heval [Hunf [Hqs' Hr]]]]]]]|
-        [v' [_ [_ [_ [_ [_ [_ [_ [Heval _]]]]]]]]]].
+        [v' [_ [_ [_ [_ [_ [_ [Heval _]]]]]]]]].
   - simpl in Heval; inversion Heval; subst v.
     exists Q; repeat split; try assumption.
   - simpl in Heval; inversion Heval; exfalso; exact (Hnotq v' H0).

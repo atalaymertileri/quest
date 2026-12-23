@@ -1600,7 +1600,6 @@ Proof.
                      (e := e) (P := P') (lQ := lQ) (Q := Qbranch)
                      (v := Primitives.Nat n) (s1 := Sbase)
                      (q_state := empty_quantum_state).
-                   - exact l.
                    - unfold Sbase; rewrite insert_eq; reflexivity.
                    - unfold Sbase; rewrite insert_neq by congruence.
                      rewrite insert_eq; reflexivity.
@@ -1635,7 +1634,6 @@ Proof.
                      (e := e) (P := P') (lQ := lQ) (Q := Qbranch)
                      (v := Primitives.Bool b) (s1 := Sbase)
                      (q_state := empty_quantum_state).
-                   - exact l.
                    - unfold Sbase; rewrite insert_eq; reflexivity.
                    - unfold Sbase; rewrite insert_neq by congruence.
                      rewrite insert_eq; reflexivity.
@@ -1684,7 +1682,6 @@ Proof.
                        (proj1_sig (projT2 qs1)) (proj2_sig (projT2 qs1))
                        q qv p n Hlookup)
                      (n := n) (Hlookup := Hlookup).
-                   - exact l.
                    - unfold Sbase; rewrite insert_eq; reflexivity.
                    - unfold Sbase; rewrite insert_neq by congruence.
                      rewrite insert_eq; reflexivity.
