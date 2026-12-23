@@ -16,6 +16,18 @@ From Paco Require Import paco.
     
   Definition live_sess_0 M := forall M' p P, multi unfoldM M M' -> M' p = Some P -> live_path_s M' p.
 
+  Definition live_path_s_on_state (qstate : quantum_state) (M : session) p :=
+    (forall P pt lb ex P', M p = Some P -> P = p_send pt lb ex P' ->
+      exists la qstate' pi M', multistep (qstate, M) la (qstate', M') pi /\ M' p = Some P') /\
+    (forall P pt xs, M p = Some P -> P = p_recv pt xs ->
+      exists n P', onth n xs = Some P' /\
+        exists la qstate' pi M' v,
+          multistep (qstate, M) la (qstate', M') pi /\
+          M' p = Some (subst_expression_in_process 0 0 (Val v) P')).
+
+  Definition live_sess_on_state (qstate : quantum_state) (M : session) :=
+    forall M' p P, multi unfoldM M M' -> M' p = Some P -> live_path_s_on_state qstate M' p.
+
   Definition qubit_context_keys (qc : qubit_context) :=
     map fst (elems qubit_reference unit qc).
 
@@ -1259,3 +1271,92 @@ Proof.
     exists la0, qstate0, qstate1, pi0, M1, v.
     split; assumption.
 Qed.
+
+  Lemma process_qubit_owner_agrees_multi_unfoldM : forall M M' qstate r,
+      multi unfoldM M M' ->
+      process_qubit_owner_agrees_by M qstate r ->
+      process_qubit_owner_agrees_by M' qstate r.
+  Proof.
+    intros M M' qstate r Hmulti.
+    induction Hmulti as [M0|M0 M1 M2 Hunfold Hmulti IH]; intro Hagree.
+    - exact Hagree.
+    - apply IH.
+      eapply process_qubit_owner_agrees_unfoldM; [exact Hunfold|exact Hagree].
+  Qed.
+
+  Theorem live_ctx_to_sess_on_state `{good_merge} :
+    forall la qcontext qstate qstate' delta M M' G pi,
+      typecheck_session qcontext M delta G ->
+      (forall p P, M p = Some P -> cguardedP P) ->
+      state_only_contains_qubits_in_context qcontext qstate ->
+      (forall r, process_qubit_owner_agrees_by M qstate r) ->
+      multistep (qstate, M) la (qstate', M') pi ->
+      live_sess_on_state qstate' M'.
+  Proof.
+    intros la qcontext qstate qstate' delta M M' G pi Htyped Hguard
+      Hstate Howners Hsteps.
+    assert (HguardM : cguarded_session M).
+    { intros p0 P0 Hlookup; exact (Hguard p0 P0 Hlookup). }
+    destruct (typed_guarded_state_owners_after_multistep qstate M la qstate' M' pi
+      Hsteps qcontext delta G Htyped HguardM Hstate Howners)
+      as [qcontext' [delta' [G' [Htyped' [Hguard' [Hstate' Howners']]]]]].
+    intros M'' p P Hunfold Hlookup.
+    destruct (typed_guarded_session_after_multi_unfoldM
+      qcontext' M' M'' delta' G' Hunfold Htyped' Hguard')
+      as [Htyped'' Hguard''].
+    assert (Howners'' : forall r, process_qubit_owner_agrees_by M'' qstate' r).
+    { intro r; eapply process_qubit_owner_agrees_multi_unfoldM; [exact Hunfold|exact (Howners' r)]. }
+    unfold live_path_s_on_state.
+    split.
+    - intros P0 pt lb ex Ptail Hlookup0 Hshape.
+      destruct P0 as [lz|R|q0 l0 e0 R0|q0 xs0|R|n U lz R|e0 R|e0 R1 R2|n lz];
+        try discriminate.
+      inversion Hshape; subst.
+      destruct (typecheck_session_component_from_map qcontext' M'' delta' G'
+        p (p_send pt lb ex Ptail) Htyped'' Hlookup0)
+        as [T [qc [Hdelta HtypedP]]].
+      destruct (typecheck_process_p_send_post T pt lb ex Ptail
+        (nil, nil, qc) HtypedP)
+        as [B [Ttail [Hsub [Hexpression Hcontinuation]]]].
+      destruct (subtype_send_codomain_shape T pt
+        (fun n => if Nat.eqb n lb then Some (B, Ttail) else None) Hsub)
+        as [fs Htype].
+      subst T.
+      pose proof (typecheck_session_send_part qcontext' M'' delta' G'
+        p pt lb ex Ptail Htyped'' Hlookup0) as Hpart.
+      pose proof Htyped'' as HtypedBalance.
+      unfold typecheck_session in HtypedBalance.
+      destruct HtypedBalance as [lqc [Hreg [Hbalanced Hrest]]].
+      destruct (part_with_balanced_k p G' Hpart Hbalanced) as [k Hbw].
+      destruct (live_send_from_balanced k qcontext' qstate' M'' delta' G' p
+        pt lb ex Ptail fs Hbw Htyped'' Hguard'' Hstate' Howners'' Hlookup0
+        Hdelta) as [la0 [qstate1 [M1 [pi0 [Hlive Hdone]]]]].
+      exists la0, qstate1, pi0, M1.
+      split; assumption.
+    - intros P0 pt xs Hlookup0 Hshape.
+      destruct P0 as [lz|R|q0 l0 e0 R0|q0 xs0|R|n U lz R|e0 R|e0 R1 R2|n lz];
+        try discriminate.
+      inversion Hshape; subst.
+      destruct (typecheck_session_component_from_map qcontext' M'' delta' G'
+        p (p_recv pt xs) Htyped'' Hlookup0)
+        as [T [qc [Hdelta HtypedP]]].
+      destruct (typecheck_process_p_recv_post T (nil, nil, qc) pt xs
+        HtypedP) as [lBT [Hsub Hbranches]].
+      destruct (subtype_recv_codomain_shape T pt
+        (fun n => onth n lBT) Hsub) as [fs Htype].
+      subst T.
+      pose proof (typecheck_session_recv_part qcontext' M'' delta' G'
+        p pt xs Htyped'' Hlookup0) as Hpart.
+      pose proof Htyped'' as HtypedBalance.
+      unfold typecheck_session in HtypedBalance.
+      destruct HtypedBalance as [lqc [Hreg [Hbalanced Hrest]]].
+      destruct (part_with_balanced_k p G' Hpart Hbalanced) as [k Hbw].
+      destruct (live_recv_from_balanced k qcontext' qstate' M'' delta' G' p
+        pt xs fs Hbw Htyped'' Hguard'' Hstate' Howners'' Hlookup0 Hdelta)
+        as [n [Pbranch [v [la0 [qstate1 [M1 [pi0
+          [Hbranch [Hlive Hdone]]]]]]]]].
+      exists n, Pbranch.
+      split; [exact Hbranch|].
+      exists la0, qstate1, pi0, M1, v.
+      split; assumption.
+  Qed.

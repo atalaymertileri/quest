@@ -386,11 +386,18 @@ end) s.(FMap.elems _ _)).
 
 Definition compile_QT q := session_to_squid (quantum_teleportation q).
 
+Definition compile_QT_typed q :=
+  session_to_squid_typed (quantum_teleportation q)
+    (FMap.insert (FMap.insert (FMap.insert (FMap.insert FMap.empty_fmap
+      ExamplesHelpers.Alice L_A) ExamplesHelpers.Bob L_B)
+      ExamplesHelpers.Source L_S) ExamplesHelpers.Env L_E).
+
 
 Require Import Extraction ExtrOcamlBasic ExtrOcamlNativeString.
 Extraction Language OCaml.
+Set Extraction Output Directory ".".
 
 Extract Constant qubit_reference => "string".
 Extract Constant qr_to_string => "fun x -> x".
 
-Extraction "converter.ml" compile_QT.
+Extraction "converter.ml" compile_QT compile_QT_typed.

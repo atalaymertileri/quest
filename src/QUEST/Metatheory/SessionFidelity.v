@@ -3140,6 +3140,45 @@ Proof.
   split; [exact Hmulti|exact Htyped2].
 Qed.
 
+Theorem session_fidelity_on_state `{good_merge}:
+forall M delta G p q qcontext qstate,
+typecheck_session qcontext M delta G ->
+(forall pt P, M pt = Some P -> cguardedP P) ->
+state_only_contains_qubits_in_context qcontext qstate ->
+(forall r, process_qubit_owner_agrees_by M qstate r) ->
+(exists l B delta2, ctx_step_f delta p q l B delta2) ->
+exists delta2 G2 l2 S2,
+ctx_step_f delta p q l2 S2 delta2 /\
+gttstepC G G2 p q l2 /\
+(exists qstate2 pi qcontext2 M2 la,
+multistep (qstate, M) la (qstate2, M2) pi /\
+typecheck_session qcontext2 M2 delta2 G2).
+Proof.
+  intros M delta G p q qcontext qstate Htyped Hguard Hstate Hagree Hctx_exists.
+  destruct Hctx_exists as [l0 [B0 [delta0 Hctx0]]].
+  destruct (ctx_step_f_endpoints delta delta0 p q l0 B0 Hctx0)
+    as [Hneq [fs [fr [Hsend Hrecv]]]].
+  destruct (typecheck_session_has_delta_component qcontext M delta G p
+    (ltt_send q fs) Htyped Hsend)
+    as [P [qcP [HP HtypedP]]].
+  destruct (typecheck_session_has_delta_component qcontext M delta G q
+    (ltt_recv p fr) Htyped Hrecv)
+    as [Q [qcQ [HQ HtypedQ]]].
+  set (n := internal_prefix_height P + internal_prefix_height Q).
+  assert (Hrank : internal_prefix_height P + internal_prefix_height Q = n)
+    by reflexivity.
+  destruct (session_fidelity_iteration_local n M delta G p q qcontext qstate
+    P Q Hneq Hrank HP HQ
+    (ex_intro _ fs (ex_intro _ fr (conj Hsend Hrecv))) Htyped
+    (fun pt P0 Hlookup => Hguard pt P0 Hlookup) Hstate (Hagree p) (Hagree q))
+    as [delta2 [G2 [l2 [S2 [qstate2 [M2 [pi [la [qcontext2
+      [Hctx2 [Hgstep2 [Hmulti [Htyped2 [Hframe [Hdone HrecvDone]]]]]]]]]]]]]]].
+  exists delta2, G2, l2, S2.
+  split; [exact Hctx2|]. split; [exact Hgstep2|].
+  exists qstate2, pi, qcontext2, M2, la.
+  split; [exact Hmulti|exact Htyped2].
+Qed.
+
 Theorem progress_on_state `{good_merge}:
 forall G delta q_context M,
 typecheck_session q_context M delta G ->

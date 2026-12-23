@@ -1,6 +1,7 @@
 _build/src/
 _build/.action-trace/
 _build/default/
+_build/Makefile
 _build/converter.ml
 _build/converter.mli
 .vscode/

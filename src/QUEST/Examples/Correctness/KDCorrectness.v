@@ -2230,7 +2230,7 @@ Module KeyDistributionCorrectness (Q : QOW).
       apply kd_split_inv;
         [kd_unf_one Hunf Hnr | kd_unf_one Hunf Hnr | kd_unf_one Hunf Hnr | kd_unf_one Hunf Hnr
         | kd_none Hstep Hnone | exact Hrq | exact Hok'
-        | exact (kd_qamp_newq_any qs0 k0 k1 qs qs' slots qa K.Buyer q1 q2 K.Buyer K.Buyer (B_qs_idx_kb idx) vqs Hdim1 Hok Hqamp Hni_qa Hin1 Hin2 H12 Hv1 Hv2 (ltac:(destruct v_st; simpl in Hv_qs; try (destruct Hv_qs as [_ ->]; reflexivity); try (subst vqs; reflexivity); repeat match goal with H : _ /\ _ |- _ => destruct H end; subst vqs; unfold slot_is_in_qs; simpl; repeat match goal with H : In (?x, ?o, ?wk) slots |- context[qr_dec qa ?x] => destruct (qr_dec qa x) as [Heq|]; [exfalso; apply Hni_qa; subst qa; apply in_map_iff; exists (x, o, wk); split; [reflexivity | exact H] |] end; reflexivity)) Hamp1)
+        | exact (kd_qamp_newq_any qs0 k0 k1 qs qs' slots qa K.Buyer q1 q2 K.Buyer K.Buyer (B_qs_idx_kb idx) vqs Hdim1 Hok Hqamp Hni_qa Hin1 Hin2 H12 Hv1 Hv2 (ltac:(destruct v_st; simpl in Hv_qs; try (subst vqs; reflexivity); repeat match goal with H : _ /\ _ |- _ => destruct H end; try (subst vqs; reflexivity); subst vqs; unfold slot_is_in_qs; simpl; repeat match goal with H : In (?x, ?o, ?wk) slots |- context[qr_dec qa ?x] => destruct (qr_dec qa x) as [Heq|]; [exfalso; apply Hni_qa; subst qa; apply in_map_iff; exists (x, o, wk); split; [reflexivity | exact H] |] end; reflexivity)) Hamp1)
         | exact Hnd_k | exact Hs_c
         | destruct idx as [|[|[|?]]]; exact Hb_e
         | exact Hv_e
@@ -2544,8 +2544,8 @@ Module KeyDistributionCorrectness (Q : QOW).
         as [Hok' [_ Hni_qa]].
       assert (Hqamp' : kd_qamp qs0 k0 k1 qs' slots' bqs (Some va')).
       { assert (Hba_qa : slot_is_in_qs bqs qa = false).
-        { destruct b_st; simpl in Hb_qs; try (destruct Hb_qs as [_ ->]; reflexivity); try (subst bqs; reflexivity);
-            repeat match goal with H : _ /\ _ |- _ => destruct H end; subst bqs; unfold slot_is_in_qs; simpl;
+        { destruct b_st; simpl in Hb_qs; try (subst bqs; reflexivity);
+            repeat match goal with H : _ /\ _ |- _ => destruct H end; try (subst bqs; reflexivity); subst bqs; unfold slot_is_in_qs; simpl;
             repeat match goal with H : In (?x, ?o, ?wk) slots |- context[qr_dec qa ?x] => destruct (qr_dec qa x) as [Heq|]; [exfalso; apply Hni_qa; subst qa; apply in_map_iff; exists (x, o, wk); split; [reflexivity | exact H] |] end; reflexivity. }
         apply kd_qamp_newq_swap; apply kd_qamp_newq_any with (qs := qs) (o1 := K.Verif) (o2 := K.Verif) (Hdim1 := Hdim1);
           try assumption; try (apply kd_qamp_newq_swap; exact Hqamp). }
@@ -3284,7 +3284,9 @@ Module KeyDistributionCorrectness (Q : QOW).
         destruct (Q.qow_multistep_elim qs s K.Seller (if S_key j then k1 else k0)
           (p_send (S_dst j) 0 (Var 0) (S_tail k0 k1 (S j)))
           (act :: la) end_state pi HS Hms Hfin)
-          as [q_new [qs' [la' [end_state' [pi' [[Hfresh [Hdim1 [Hq_lk [Hneq1 Hray1]]]] [Htx_eq [Hfin' [Hperm Hms']]]]]]]]].
+          as [q_new [qs' [la' [end_state' [pi' [Hdim_p [perm
+             [[Hfresh [Hdim1 [Hq_lk [Hneq1 Hray1]]]]
+              [Htx_eq [Hfin' [Hperm_bd [Hspect [Hray_p Hms']]]]]]]]]]]]].
         simpl in Hms'.
         set (slots' := slots ++ (q_new, K.Seller, KW_Key (S_key j)) :: nil).
         set (keys' := keys ++ q_new :: nil).
@@ -3305,12 +3307,12 @@ Module KeyDistributionCorrectness (Q : QOW).
             rewrite <- (amp_transport_state_vector _ _ Hdim1), Hamp_r, amp_kron_right_vec.
             rewrite <- (amp_transport_state_vector _ _ Hdim_s), Hamp.
             assert (Hni_b : slot_is_in_qs bqs q_new = false).
-            { destruct b_st; simpl in Hb_qs; try (destruct Hb_qs as [_ ->]; reflexivity); try (subst bqs; reflexivity);
-                repeat match goal with H : _ /\ _ |- _ => destruct H end; subst bqs; unfold slot_is_in_qs; simpl;
+            { destruct b_st; simpl in Hb_qs; try (subst bqs; reflexivity);
+                repeat match goal with H : _ /\ _ |- _ => destruct H end; try (subst bqs; reflexivity); subst bqs; unfold slot_is_in_qs; simpl;
                 repeat match goal with H : In (?x, ?o, ?wk) slots |- context [qr_dec q_new ?x] => destruct (qr_dec q_new x) as [->|]; [exfalso; apply Hnot_in_slots; apply in_map_iff; exists (x, o, wk); split; [reflexivity|exact H]|] end; reflexivity. }
             assert (Hni_v : slot_is_in_qs vqs q_new = false).
-            { destruct v_st; simpl in Hv_qs; try (destruct Hv_qs as [_ ->]; reflexivity); try (subst vqs; reflexivity);
-                repeat match goal with H : _ /\ _ |- _ => destruct H end; subst vqs; unfold slot_is_in_qs; simpl;
+            { destruct v_st; simpl in Hv_qs; try (subst vqs; reflexivity);
+                repeat match goal with H : _ /\ _ |- _ => destruct H end; try (subst vqs; reflexivity); subst vqs; unfold slot_is_in_qs; simpl;
                 repeat match goal with H : In (?x, ?o, ?wk) slots |- context [qr_dec q_new ?x] => destruct (qr_dec q_new x) as [->|]; [exfalso; apply Hnot_in_slots; apply in_map_iff; exists (x, o, wk); split; [reflexivity|exact H]|] end; reflexivity. }
             assert (Hsp_app : slot_prod k0 k1 (qstate_dim qs0) (slots ++ (q_new, K.Seller, KW_Key (S_key j)) :: nil) bqs vqs g =
               (slot_prod k0 k1 (qstate_dim qs0) slots bqs vqs g *
@@ -3389,8 +3391,6 @@ Module KeyDistributionCorrectness (Q : QOW).
           as [Hok_l [Hnab_l [Hdim' [dst' [Hbd' [Hsp' Hray']]]]]].
         split; [intro Hsf; rewrite Htx_eq by (intros ?; discriminate); exact (Hok_l Hsf)|].
         split; [intro Hc; apply Hnab_l; rewrite <- Htx_eq by (intros ?; discriminate); exact Hc|].
-        destruct Hperm as [_ [Hdim_p [perm [Hfix [Hcorr Hray_p]]]]].
-        pose proof (wire_perm_equiv_in_bounds (qstate_map qs) end_state' end_state Hdim_p perm Hcorr Hdim_p) as Hperm_bd.
         assert (Hperm_bd8 : forall w, w < qstate_dim qs0 + 8 -> perm w < qstate_dim qs0 + 8)
           by (intros w Hw; rewrite <- Hdim'; apply Hperm_bd; rewrite Hdim'; exact Hw).
         assert (Hdim_end : qstate_dim (fst end_state) = qstate_dim qs0 + 8) by lia.
@@ -3399,10 +3399,8 @@ Module KeyDistributionCorrectness (Q : QOW).
         split.
         { intros r ow idx Hr0; destruct (Hsp' r ow idx Hr0) as [Hlk' Hd'].
           assert (Hr_qs : qstate_map qs r = Some (ow, idx)) by (destruct Hok as [_ [_ [Hs0 _]]]; exact (Hs0 r ow idx Hr0)).
-          destruct (Hcorr r) as [[Hnone_r _]|[ow' [i1 [i2 [H1 [H2 Hp]]]]]]; [congruence|].
-          assert (ow' = ow /\ i1 = idx) by (rewrite Hlk' in H1; inversion H1; auto).
-          destruct H as [-> ->]; rewrite (Hfix r ow idx Hr_qs) in Hp; subst i2.
-          split; [exact H2 | rewrite Hd'; exact (Hfix r ow idx Hr_qs)]. }
+          destruct (Hspect r ow idx Hr_qs Hlk') as [H2 Hp].
+          split; [exact H2 | rewrite Hd'; exact Hp]. }
         { eapply ray_equiv_trans.
           - replace (transport_state_vector Hdim_end (qstate_vec (fst end_state)))
               with (transport_state_vector Hdim' (transport_state_vector Hdim_p (qstate_vec (fst end_state))))

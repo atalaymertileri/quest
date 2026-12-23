@@ -332,7 +332,7 @@ Proof.
   - exact Hparts0.
 Qed.
 
-Lemma projection_exists_quantum_teleportation_global_coind:
+Lemma projection_exists_secret_sharing_global_coind:
 forall (pt : participant) (T : ltt),
 insert (insert (insert (insert (insert empty_fmap Alice L_A) Bob L_B) Charlie L_C) Source L_S) Env
 L_E pt = Some T ->
@@ -829,7 +829,7 @@ Proof.
         repeat (try apply insert_eq;rewrite insert_neq; try congruence); intros Hnot; inversion Hnot].
     }
     {
-        apply projection_exists_quantum_teleportation_global_coind.
+        apply projection_exists_secret_sharing_global_coind.
     }
     {
         simpl. repeat case_analysis.
